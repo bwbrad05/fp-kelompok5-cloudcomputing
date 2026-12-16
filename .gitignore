@@ -1,0 +1,10 @@
+# generated passwords and tokens: they live in the repository's secrets, never in git
+.secrets/
+**/.secrets/
+paas/infra/.vdc_known_hosts
+paas/infra/.vdc-state.json
+provider/state/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+evidence/*.hey.txt

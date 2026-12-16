@@ -1,0 +1,43 @@
+# paasd.yml - step 3: paas-core runs paasd (the PaaS API and its reconcile loop) as an OpenRC
+# service, with its tokens and the databases' URLs.
+
+- name: paasd on paas-core
+  hosts: core
+  become: true
+  gather_facts: false
+  vars_files: [vars.yml]
+  tasks:
+    - name: Folders
+      ansible.builtin.file: {path: "{{ item }}", state: directory, mode: "0750"}
+      loop: ["{{ paasd_dir }}", /etc/paasd, /var/lib/paasd]
+
+    - name: The program
+      ansible.builtin.copy: {src: ../paasd.py, dest: "{{ paasd_dir }}/paasd.py", mode: "0755"}
+      notify: restart paasd
+
+    - name: Its settings (the tenant account it runs as)
+      ansible.builtin.template: {src: templates/paasd.env.j2, dest: /etc/paasd/env, mode: "0600"}
+      notify: restart paasd
+      no_log: true
+
+    - name: Who may use it (read on every request, no restart)
+      ansible.builtin.copy:
+        dest: /etc/paasd/tokens.json
+        mode: "0600"
+        content: "{{ {deploy_token: {'user': 'team', 'role': 'deploy'}, read_token: {'user': 'meter', 'role': 'read'}} | to_nice_json }}"
+      no_log: true
+
+    - name: The databases apps can ask for (read on every request)
+      ansible.builtin.template: {src: templates/databases.json.j2, dest: /etc/paasd/databases.json, mode: "0600"}
+      no_log: true
+
+    - name: The service definition
+      ansible.builtin.copy: {src: templates/paasd.initd, dest: /etc/init.d/paasd, mode: "0755"}
+      notify: restart paasd
+
+    - name: paasd runs, now and after a reboot
+      ansible.builtin.service: {name: paasd, state: started, enabled: true}
+
+  handlers:
+    - name: restart paasd
+      ansible.builtin.service: {name: paasd, state: restarted}

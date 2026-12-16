@@ -1,0 +1,127 @@
+# saas.yml - the application pipeline: every push to main reaches production without anyone typing
+# a deploy command.
+#
+#   test -> build + push saas:<sha> -> staging + smoke test -> production (rolling) + smoke test
+#                                                              \-> rollback to the previous tag if it fails
+#
+# Runs on our self-hosted runner (label vdc) on a campus PC outside the cluster.
+# Repository settings > Secrets and variables > Actions:
+#   secrets    PAAS_TOKEN          paasd deploy token (paas/infra/.secrets/paas_deploy_token)
+#              SAAS_SECRET_KEY     signs the SaaS login cookie
+#              SAAS_USAGE_TOKEN    the meter's token for /api/usage
+#   variables  PAAS_URL            http://<lab-pc>:<paasd campus port>
+# The image goes to GHCR as ghcr.io/<owner>/saas:<sha>; make the package public once (Package
+# settings > Change visibility) so the container hosts can pull it without a login.
+
+name: saas
+
+on:
+  push:
+    branches: [main]
+    paths: ["saas/**", "paas/paas.py", ".github/workflows/saas.yml"]
+  pull_request:
+    paths: ["saas/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:                              # one deploy at a time; a newer push waits, never cancels a rollout
+  group: saas-deploy
+  cancel-in-progress: false
+
+env:
+  PAAS_URL: ${{ vars.PAAS_URL }}
+  PAAS_TOKEN: ${{ secrets.PAAS_TOKEN }}
+  SAAS_SECRET_KEY: ${{ secrets.SAAS_SECRET_KEY }}
+  SAAS_USAGE_TOKEN: ${{ secrets.SAAS_USAGE_TOKEN }}
+
+jobs:
+  test:
+    runs-on: [self-hosted, vdc]
+    steps:
+      - uses: actions/checkout@v4
+      - name: A throwaway PostgreSQL for the tests
+        run: |
+          docker rm -f "pg-$GITHUB_RUN_ID" >/dev/null 2>&1 || true
+          docker run -d --name "pg-$GITHUB_RUN_ID" -e POSTGRES_PASSWORD=test -p 127.0.0.1::5432 postgres:16-alpine
+          port=$(docker port "pg-$GITHUB_RUN_ID" 5432/tcp | head -1 | cut -d: -f2)
+          echo "TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:$port/postgres" >>"$GITHUB_ENV"
+          for i in $(seq 30); do docker exec "pg-$GITHUB_RUN_ID" pg_isready -q && break; sleep 1; done
+      - name: Python environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q -r saas/requirements-dev.txt
+      - name: Lint
+        run: |
+          "$RUNNER_TEMP/venv/bin/ruff" check saas/app saas/tests
+      - name: Unit and isolation tests
+        run: |
+          cd saas && "$RUNNER_TEMP/venv/bin/pytest" -q
+      - name: Remove the test database
+        if: always()
+        run: docker rm -f "pg-$GITHUB_RUN_ID" >/dev/null 2>&1 || true
+
+  build:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: [self-hosted, vdc]
+    outputs:
+      image: ${{ steps.img.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name
+        id: img
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/saas:${GITHUB_SHA::12}" >>"$GITHUB_OUTPUT"
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push saas:<sha>
+        run: |
+          docker build --build-arg APP_VERSION="${GITHUB_SHA::12}" -t "${{ steps.img.outputs.image }}" saas
+          docker push "${{ steps.img.outputs.image }}"
+
+  staging:
+    needs: build
+    runs-on: [self-hosted, vdc]
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to staging
+        run: sh saas/deploy.sh saas-staging "${{ needs.build.outputs.image }}"
+      - name: Smoke test on staging
+        run: sh saas/smoke.sh saas-staging "${GITHUB_SHA::12}"
+
+  production:
+    needs: [build, staging]
+    runs-on: [self-hosted, vdc]
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag now in production (for a rollback)
+        id: prev
+        run: |
+          prev=$(python3 paas/paas.py status saas 2>/dev/null | awk '$1 == "image" {print $2}') || true
+          echo "image=$prev" >>"$GITHUB_OUTPUT"
+          echo "previous production image: ${prev:-none}"
+      - name: Deploy to production (rolling update)
+        id: deploy
+        run: sh saas/deploy.sh saas "${{ needs.build.outputs.image }}"
+      - name: Smoke test on production
+        id: smoke
+        run: sh saas/smoke.sh saas "${GITHUB_SHA::12}"
+      - name: Rollback to the previous tag
+        if: failure() && steps.prev.outputs.image != ''
+        run: |
+          echo "::error::production failed: deploying ${{ steps.prev.outputs.image }} again"
+          sh saas/deploy.sh saas "${{ steps.prev.outputs.image }}"
+          sh saas/smoke.sh saas
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### saas ${GITHUB_SHA::12}"
+            echo "- image: ${{ needs.build.outputs.image }}"
+            echo "- deploy: ${{ steps.deploy.outcome }}, smoke: ${{ steps.smoke.outcome }}"
+            echo '```'; python3 paas/paas.py status saas || true; echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"

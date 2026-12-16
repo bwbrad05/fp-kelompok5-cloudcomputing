@@ -1,0 +1,5 @@
+{
+{% for d in databases %}
+  "{{ d }}": "postgresql://{{ d }}:{{ lookup('ansible.builtin.password', secrets + '/db_' + d, chars=['ascii_letters', 'digits'], length=24) }}@{{ private_ip }}:5432/{{ d }}"{{ "," if not loop.last else "" }}
+{% endfor %}
+}

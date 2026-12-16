@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Notes for your team</h1>
+<p class="lead">Each team gets its own private space. Nobody outside your team sees your notes.</p>
+<div class="row"><a class="btn" href="{{ url_for('signup') }}">Create a team</a>
+<a class="btn" style="background:#fff;color:var(--accent)" href="{{ url_for('login') }}">Log in</a></div>
+{% endblock %}

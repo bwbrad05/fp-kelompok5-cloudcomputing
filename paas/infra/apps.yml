@@ -1,0 +1,40 @@
+# apps.yml - step 4: the sample app runs on the PaaS, deployed through the PaaS API only (the same
+# call as `paas deploy`). Unchanged when it already runs that image.
+
+- name: The sample app
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [vars.yml]
+  vars:
+    paas_url: "{{ hostvars[groups['core'][0]].paas_url if groups['core'] | default([]) else '' }}"
+    paas_headers: {Authorization: "Bearer {{ deploy_token }}"}
+  tasks:
+    - name: paasd answers (it starts a few seconds after the service)
+      ansible.builtin.uri: {url: "{{ paas_url }}/healthz"}
+      register: health
+      until: health.status == 200
+      retries: 30
+      delay: 5
+      check_mode: false
+      when: paas_url and sample_app.image
+
+    - name: Apps on the PaaS
+      ansible.builtin.uri: {url: "{{ paas_url }}/v1/apps", headers: "{{ paas_headers }}"}
+      register: have_apps
+      check_mode: false
+      when: paas_url and sample_app.image
+      no_log: true
+
+    - name: "{{ sample_app.name }} runs {{ sample_app.image }}"
+      ansible.builtin.uri:
+        url: "{{ paas_url }}/v1/apps/{{ sample_app.name }}"
+        method: PUT
+        headers: "{{ paas_headers }}"
+        body_format: json
+        body: {image: "{{ sample_app.image }}", port: "{{ sample_app.port }}", replicas: "{{ sample_app.replicas }}"}
+      when:
+        - paas_url and sample_app.image
+        - have_apps.json | selectattr('name', 'equalto', sample_app.name) | selectattr('image', 'equalto', sample_app.image) | length == 0
+      changed_when: true
+      no_log: true

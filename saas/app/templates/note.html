@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="{{ url_for('notes') }}">&larr; all notes</a></p>
+<div class="card note">
+  <h3>{{ n.title }}</h3>
+  <div class="meta">#{{ n.id }} · {{ n.author }} · {{ n.created.strftime('%Y-%m-%d %H:%M') }}</div>
+  <p style="white-space:pre-wrap">{{ n.body }}</p>
+  <form method="post" action="{{ url_for('delete_note', nid=n.id) }}"><button class="ghost">Delete</button></form>
+</div>
+{% endblock %}

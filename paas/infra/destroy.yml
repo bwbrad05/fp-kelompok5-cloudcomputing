@@ -1,0 +1,60 @@
+# destroy.yml - back to an empty tenant: every app (through the PaaS), then paas-core and its
+# campus port. Container hosts go by themselves once empty (paasd), or with the container service.
+#   ansible-playbook destroy.yml -e confirm=yes
+
+- name: Destroy the PaaS
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [vars.yml]
+  tasks:
+    - name: Asked for on purpose
+      ansible.builtin.assert:
+        that: confirm | default('') == 'yes'
+        fail_msg: "this deletes every app and the platform's database: run with -e confirm=yes"
+
+    - name: Log in
+      ansible.builtin.include_tasks: login.yml
+
+    - name: Campus ports of the tenant
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/ports", headers: "{{ vdc_headers }}"}
+      register: have_ports
+
+    - name: Where the PaaS API is
+      ansible.builtin.set_fact:
+        paas_url: "{{ 'http://' ~ p.connect if p else '' }}"
+      vars:
+        p: "{{ have_ports.json | selectattr('target', 'equalto', core.name) | first | default('') }}"
+
+    - name: Apps on the PaaS
+      ansible.builtin.uri: {url: "{{ paas_url }}/v1/apps", headers: {Authorization: "Bearer {{ deploy_token }}"}}
+      register: apps
+      failed_when: false
+      when: paas_url
+      no_log: true
+
+    - name: Every app is deleted (routers, replicas, campus ports)
+      ansible.builtin.uri:
+        url: "{{ paas_url }}/v1/apps/{{ item.name }}"
+        method: DELETE
+        headers: {Authorization: "Bearer {{ deploy_token }}"}
+        status_code: 202
+      loop: "{{ apps.json | default([]) }}"
+      loop_control: {label: "{{ item.name }}"}
+      no_log: true
+
+    - name: The campus port of paas-core is closed
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/ports/{{ item.campus_port }}"
+        method: DELETE
+        headers: "{{ vdc_headers }}"
+        status_code: [204, 404]
+      loop: "{{ have_ports.json | selectattr('target', 'equalto', core.name) }}"
+      loop_control: {label: "{{ item.campus_port }}"}
+
+    - name: paas-core is deleted
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/vms/{{ core.name }}"
+        method: DELETE
+        headers: "{{ vdc_headers }}"
+        status_code: [202, 404]

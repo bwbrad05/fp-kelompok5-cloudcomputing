@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Notes{% endblock %}</title>
+<style>
+  :root { --ink:#1d2330; --muted:#667085; --line:#e4e7ec; --accent:#2f5fd0; --bg:#f7f8fa; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); }
+  header .in, main, footer { max-width:860px; margin:0 auto; padding:0 20px; }
+  header .in { display:flex; align-items:center; gap:16px; height:56px; }
+  header b { font-size:17px; }
+  header .who { margin-left:auto; color:var(--muted); font-size:14px; display:flex; gap:12px; align-items:center; }
+  main { padding-top:28px; padding-bottom:40px; }
+  h1 { font-size:24px; margin:0 0 8px; } h2 { font-size:17px; margin:28px 0 10px; }
+  p.lead { color:var(--muted); margin:0 0 24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:14px; }
+  form.stack { display:grid; gap:10px; max-width:420px; }
+  label { font-size:13px; color:var(--muted); display:grid; gap:4px; }
+  input, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; }
+  textarea { min-height:80px; }
+  button, .btn { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.ghost { background:#fff; color:var(--accent); }
+  .flash { background:#fff8e6; border:1px solid #f5d48a; padding:10px 14px; border-radius:8px; margin-bottom:16px; word-break:break-all; }
+  .note h3 { margin:0 0 4px; font-size:16px; } .meta { color:var(--muted); font-size:13px; }
+  a { color:var(--accent); }
+  footer { color:var(--muted); font-size:12px; padding-bottom:24px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <b>Notes</b>{% if me %}<span class="meta">{{ me.name }}</span>{% endif %}
+  <span class="who">{% if me %}{{ me.email }}
+    <form method="post" action="{{ url_for('logout') }}"><button class="ghost">Log out</button></form>
+  {% else %}<a href="{{ url_for('login') }}">Log in</a> <a class="btn" href="{{ url_for('signup') }}">Sign up</a>{% endif %}</span>
+</div></header>
+<main>
+  {% for m in get_flashed_messages() %}<div class="flash">{{ m }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+<footer>version {{ version }} · served by {{ replica or "?" }}</footer>
+</body>
+</html>

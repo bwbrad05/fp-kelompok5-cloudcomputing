@@ -1,0 +1,9 @@
+# site.yml - the whole PaaS from an empty tenant, the declarative way. Run it as often as you
+# like: the second run reports changed=0.
+#   cd paas/infra && ansible-playbook site.yml            (environment: see README.md)
+#   ansible-playbook site.yml --check --diff               what a run would change
+
+- import_playbook: core.yml          # VM paas-core on the hub's PC, campus port, inventory
+- import_playbook: postgres.yml      # the managed database service
+- import_playbook: paasd.yml         # the PaaS API and its reconcile loop
+- import_playbook: apps.yml          # the platform's sample app (D3)

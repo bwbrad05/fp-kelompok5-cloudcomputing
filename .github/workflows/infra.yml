@@ -1,0 +1,118 @@
+# infra.yml - the infrastructure pipeline of the PaaS (declarative only: vdc.py and site.yml; the
+# imperative scripts never run here, they fail on a second run by design).
+#
+#   pull request  -> vdc.py plan + site.yml --check --diff, posted on the pull request
+#   merge to main -> vdc.py apply, site.yml, smoke test, then the idempotence check:
+#                    vdc.py plan must show nothing to do and a second site.yml must report changed=0
+#
+# Repository settings > Secrets and variables > Actions:
+#   secrets    VDC_USER, VDC_PASS        the pipeline's own account of the PaaS tenant
+#              PAASD_USER, PAASD_PASS    the account paasd runs as (may be the same)
+#              VDC_SSH_KEY               private key of the tenant SSH key (Ansible on paas-core)
+#              PAAS_DEPLOY_TOKEN, PAAS_READ_TOKEN, DB_SAAS, DB_SAAS_STAGING
+#                                        the generated passwords: copied from paas/infra/.secrets after
+#                                        the first run by hand, written back before every run
+#   variables  VDC_API                   http://<lab-pc>:36100
+#              PAAS_CORE_HOST            host ID of the hub's PC (prefer_host hint), e.g. 1
+#              PAASD_CAMPUS_PORT         a fixed campus port for the PaaS API (optional)
+
+name: infra
+
+on:
+  pull_request:
+    paths: ["paas/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [main]
+    paths: ["paas/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:                              # never two applies on the same tenant
+  group: vdc-paas
+  cancel-in-progress: false
+
+env:
+  VDC_API: ${{ vars.VDC_API }}
+  VDC_USER: ${{ secrets.VDC_USER }}
+  VDC_PASS: ${{ secrets.VDC_PASS }}
+  PAASD_USER: ${{ secrets.PAASD_USER }}
+  PAASD_PASS: ${{ secrets.PAASD_PASS }}
+  PAAS_CORE_HOST: ${{ vars.PAAS_CORE_HOST }}
+  PAASD_CAMPUS_PORT: ${{ vars.PAASD_CAMPUS_PORT }}
+  ANSIBLE_FORCE_COLOR: "1"
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, vdc]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh paas/infra/ci-env.sh
+        env:
+          VDC_SSH_KEY: ${{ secrets.VDC_SSH_KEY }}
+          PAAS_DEPLOY_TOKEN: ${{ secrets.PAAS_DEPLOY_TOKEN }}
+          PAAS_READ_TOKEN: ${{ secrets.PAAS_READ_TOKEN }}
+          DB_SAAS: ${{ secrets.DB_SAAS }}
+          DB_SAAS_STAGING: ${{ secrets.DB_SAAS_STAGING }}
+      - name: vdc.py plan
+        run: python3 tools/iac-lab/vdc.py plan -f paas/infra/tenant.yaml | tee "$RUNNER_TEMP/vdc-plan.txt"
+      - name: site.yml --check --diff
+        working-directory: paas/infra
+        run: ansible-playbook site.yml --check --diff | tee "$RUNNER_TEMP/ansible-plan.txt"
+      - name: The plan goes on the pull request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo "### Infrastructure plan"
+            echo "**vdc.py plan** (tenant.yaml)"; echo '```'; cat "$RUNNER_TEMP/vdc-plan.txt"; echo '```'
+            echo "**ansible-playbook site.yml --check --diff** (tail)"; echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/ansible-plan.txt" | tail -60; echo '```'
+          } >"$RUNNER_TEMP/plan.md"
+          cat "$RUNNER_TEMP/plan.md" >>"$GITHUB_STEP_SUMMARY"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/plan.md"
+
+  apply:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, vdc]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh paas/infra/ci-env.sh
+        env:
+          VDC_SSH_KEY: ${{ secrets.VDC_SSH_KEY }}
+          PAAS_DEPLOY_TOKEN: ${{ secrets.PAAS_DEPLOY_TOKEN }}
+          PAAS_READ_TOKEN: ${{ secrets.PAAS_READ_TOKEN }}
+          DB_SAAS: ${{ secrets.DB_SAAS }}
+          DB_SAAS_STAGING: ${{ secrets.DB_SAAS_STAGING }}
+      - name: vdc.py apply
+        run: python3 tools/iac-lab/vdc.py apply -f paas/infra/tenant.yaml -y
+      - name: site.yml
+        working-directory: paas/infra
+        run: ansible-playbook site.yml | tee "$RUNNER_TEMP/apply.txt"
+      - name: Smoke test
+        working-directory: paas/infra
+        run: ansible-playbook core.yml smoke.yml
+      - name: Idempotence - vdc.py plan shows nothing left to do
+        run: |
+          python3 tools/iac-lab/vdc.py plan -f paas/infra/tenant.yaml | tee "$RUNNER_TEMP/plan2.txt"
+          grep -q "^no changes" "$RUNNER_TEMP/plan2.txt" || { echo "::error::vdc.py plan is not empty after apply"; exit 1; }
+      - name: Idempotence - a second site.yml changes nothing
+        working-directory: paas/infra
+        run: |
+          ansible-playbook site.yml | tee "$RUNNER_TEMP/second.txt"
+          if sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/second.txt" | grep -E '^[^ ]+ +: ok=' | grep -vq 'changed=0 '; then
+            echo "::error::the second run changed something: site.yml is not idempotent"; exit 1
+          fi
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Apply of ${GITHUB_SHA::12}"; echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/second.txt" 2>/dev/null | grep -A20 'PLAY RECAP' || true
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"

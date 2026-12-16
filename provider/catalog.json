@@ -1,0 +1,35 @@
+{
+  "currency": "credits",
+  "flavors": [
+    {"name": "tiny",   "vcpus": 1, "mem_mb": 256,  "disk_gb": 2,  "price_per_hour": 0.005},
+    {"name": "small",  "vcpus": 1, "mem_mb": 512,  "disk_gb": 5,  "price_per_hour": 0.010},
+    {"name": "medium", "vcpus": 2, "mem_mb": 1024, "disk_gb": 10, "price_per_hour": 0.020},
+    {"name": "large",  "vcpus": 2, "mem_mb": 2048, "disk_gb": 20, "price_per_hour": 0.040}
+  ],
+  "standard_quota": {
+    "max_vms": 4, "max_vcpus": 4, "max_mem_mb": 2048, "max_disk_gb": 40,
+    "max_tunnels": 2, "max_ips": 2, "max_ports": 5, "max_floating_ips": 1
+  },
+  "tenants": [
+    {
+      "name": "paas",
+      "display_name": "PaaS platform (internal customer)",
+      "admin_username": "paas-admin",
+      "internet": true,
+      "placement_policy": "paas-spread",
+      "quota": {
+        "max_vms": 8, "max_vcpus": 16, "max_mem_mb": 8192, "max_disk_gb": 80,
+        "max_tunnels": 2, "max_ips": 2, "max_ports": 10, "max_floating_ips": 0
+      },
+      "users": ["paas-ci", "paasd"]
+    },
+    {
+      "name": "acceptance",
+      "display_name": "Acceptance test customer (Phase 5)",
+      "admin_username": "accept-admin",
+      "internet": true,
+      "quota": "standard",
+      "users": []
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+# paasd - the PaaS control plane (paas/infra/paasd.yml puts it in /etc/init.d/paasd).
+# paasd reads its settings from /etc/paasd/env itself.
+name="paasd"
+description="PaaS API and reconcile loop"
+supervisor=supervise-daemon
+command=/usr/bin/python3
+command_args="-u /opt/paasd/paasd.py"
+output_log=/var/log/paasd.log
+error_log=/var/log/paasd.log
+respawn_delay=5
+respawn_max=0
+
+depend() {
+    need net
+    after postgresql
+}

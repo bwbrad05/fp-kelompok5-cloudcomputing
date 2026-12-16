@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ me.name }}</h1>
+<p class="lead">Team <code>{{ me.slug }}</code> · {{ notes|length }} note(s)</p>
+<form class="stack card" method="post" action="{{ url_for('add_note') }}" style="max-width:none">
+  <label>Title <input name="title" required maxlength="200"></label>
+  <label>Note <textarea name="body"></textarea></label>
+  <div><button>Add note</button></div>
+</form>
+{% for n in notes %}
+<div class="card note">
+  <h3><a href="{{ url_for('note', nid=n.id) }}">{{ n.title }}</a></h3>
+  <div class="meta">#{{ n.id }} · {{ n.author }} · {{ n.created.strftime('%Y-%m-%d %H:%M') }}</div>
+  {% if n.body %}<p>{{ n.body }}</p>{% endif %}
+</div>
+{% else %}
+<p class="meta">No notes yet.</p>
+{% endfor %}
+<h2>Members</h2>
+<div class="card">
+  <p class="meta">{% for u in users %}{{ u.email }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <form class="row" method="post" action="{{ url_for('add_member') }}">
+    <input name="email" type="email" placeholder="e-mail" required>
+    <input name="password" type="password" placeholder="password" minlength="8" required>
+    <button class="ghost">Add member</button>
+  </form>
+</div>
+{% endblock %}

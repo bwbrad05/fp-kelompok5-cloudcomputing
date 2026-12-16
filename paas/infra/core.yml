@@ -1,0 +1,134 @@
+# core.yml - step 1: the control-plane VM exists, runs, and has its campus port; it joins the
+# inventory (from GET /tenant/access, no hosts file). Every task reads first and changes only what
+# is missing, so a second run reports changed=0.
+
+- name: The PaaS control-plane VM
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [vars.yml]
+  tasks:
+    - name: Log in
+      ansible.builtin.include_tasks: login.yml
+
+    # ---- the SSH key Ansible uses on paas-core
+    - name: Fingerprint of my key
+      ansible.builtin.command: ssh-keygen -lf {{ ssh_public_key }}
+      register: my_key
+      changed_when: false
+      check_mode: false
+
+    - name: Keys of the tenant
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/keys", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      register: have_keys
+
+    - name: My key is in the tenant
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/keys"
+        method: POST
+        headers: "{{ vdc_headers }}"
+        body_format: json
+        body: {key: "{{ lookup('file', ssh_public_key) }}"}
+        status_code: 201
+      when: my_key.stdout.split()[1] not in (have_keys.json | map(attribute='fingerprint'))
+      changed_when: true
+
+    # ---- the VM, placed on the hub's PC
+    - name: VMs of the tenant
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/vms?state=true", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      register: have_vms
+
+    - name: paas-core exists (placement hint prefer_host -> the hub's PC)
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/vms"
+        method: POST
+        headers: "{{ vdc_headers }}"
+        body_format: json
+        body:
+          name: "{{ core.name }}"
+          flavor: "{{ core.flavor }}"
+          image: "{{ core.image }}"
+          placement: {group: paas-core, hints: "{{ core.hints }}"}
+        status_code: 202
+      when: core.name not in (have_vms.json | map(attribute='name'))
+      changed_when: true
+      register: created
+
+    - name: Wait for the create job
+      ansible.builtin.uri: {url: "{{ vdc_api }}{{ created.json.status_url }}", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      when: created.json is defined
+      register: job
+      until: job.json.state in ['finished', 'failed', 'unknown']
+      retries: 120
+      delay: 5
+      failed_when: job.json.state != 'finished'
+
+    - name: paas-core runs (start it if it is stopped)
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/vms/{{ core.name }}/start"
+        method: POST
+        headers: "{{ vdc_headers }}"
+        status_code: 202
+      when: >-
+        have_vms.json | selectattr('name', 'equalto', core.name) | selectattr('status', 'equalto', 'active')
+        | rejectattr('state', 'equalto', 'running') | list | length > 0
+      changed_when: true
+
+    # ---- the campus port of the PaaS API
+    - name: Campus ports of the tenant
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/ports", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      register: have_ports
+
+    - name: The PaaS API has a campus port
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/ports"
+        method: POST
+        headers: "{{ vdc_headers }}"
+        body_format: json
+        body: "{{ {'target': core.name, 'port': paasd_port} | combine({'campus_port': paasd_campus_port} if paasd_campus_port | int > 0 else {}) }}"
+        status_code: 201
+      when: have_ports.json | selectattr('target', 'equalto', core.name) | selectattr('port', 'equalto', paasd_port) | length == 0
+      changed_when: true
+
+    - name: Campus ports now
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/ports", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      register: have_ports
+
+    - name: Where the PaaS API is
+      ansible.builtin.set_fact:
+        paas_url: "{{ 'http://' ~ (have_ports.json | selectattr('target', 'equalto', core.name) | selectattr('port', 'equalto', paasd_port) | map(attribute='connect') | first | default('?')) }}"
+
+    # ---- inventory
+    - name: Access details (SSH port per VM, tenant subnet)
+      ansible.builtin.uri: {url: "{{ vdc_api }}/tenant/access", headers: "{{ vdc_headers }}"}
+      check_mode: false
+      register: access
+
+    - name: paas-core joins the inventory
+      ansible.builtin.add_host:
+        name: "{{ g.name }}"
+        groups: core
+        ansible_host: "{{ g.ip if direct else (lookup('env', 'VDC_SSH_HOST') or access.json.jump_host) }}"
+        ansible_port: "{{ 22 if direct else g.ssh_port }}"
+        ansible_user: "{{ g.user }}"
+        private_ip: "{{ g.ip }}"
+        tenant_subnet: "{{ access.json.subnet }}"
+        paas_url: "{{ paas_url }}"
+        ansible_become_method: community.general.doas
+        ansible_python_interpreter: /usr/bin/python3
+        ansible_ssh_common_args: >-
+          -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile={{ playbook_dir }}/.vdc_known_hosts
+      loop: "{{ access.json.guests | selectattr('name', 'equalto', core.name) }}"   # under --check a missing VM is left out
+      loop_control: {loop_var: g, label: "{{ g.name }}"}
+      vars:
+        direct: "{{ lookup('env', 'VDC_SSH_DIRECT') in ['1', 'yes', 'true'] }}"
+      changed_when: false
+
+    - name: Where to look
+      ansible.builtin.debug:
+        msg: "PaaS API: {{ paas_url }}  (export PAAS_URL={{ paas_url }})"

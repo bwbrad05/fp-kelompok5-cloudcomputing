@@ -1,0 +1,8 @@
+# tenant.yaml - the PaaS tenant's plain resources, for iac-lab's vdc.py (plan / apply):
+#   python ../../../iac-lab/vdc.py plan  -f tenant.yaml
+#   python ../../../iac-lab/vdc.py apply -f tenant.yaml -y
+# The keys that may log in to the tenant's VMs. paas-core itself is made by core.yml, because it
+# needs a placement hint (vdc.py has none); the container hosts are made by the container service.
+keys:
+  - ~/.ssh/id_ed25519.pub          # the runner's key (Ansible on paas-core)
+vms: []

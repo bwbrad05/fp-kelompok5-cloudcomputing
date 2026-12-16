@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Sign up · Notes{% endblock %}
+{% block body %}
+<h1>Create a team</h1>
+<p class="lead">You become its first member. The team name is also how you log in.</p>
+<form class="stack card" method="post">
+  <label>Team name <input name="team" required maxlength="80" autofocus></label>
+  <label>Your e-mail <input name="email" type="email" required></label>
+  <label>Password (8 or more) <input name="password" type="password" minlength="8" required></label>
+  <button>Create team</button>
+</form>
+{% endblock %}

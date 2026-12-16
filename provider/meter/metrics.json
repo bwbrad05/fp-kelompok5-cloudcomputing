@@ -1,0 +1,82 @@
+{
+  "api": "http://127.0.0.1:36100",
+  "interval_minutes": 5,
+  "db": "state/meter.db",
+  "metrics": [
+    {
+      "name": "container-vcpu",
+      "label": "Container vCPU",
+      "description": "vCPUs reserved by each running container (its --cpus), from vdc-containers",
+      "source": "command",
+      "command": "VDC_CONTAINERS=http://127.0.0.1:8091 python3 ../vdc-containers/examples/containers.py cpus",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "vCPU-hour",
+      "price": 0.01
+    },
+    {
+      "name": "container-mem",
+      "label": "Container memory",
+      "description": "GB of memory reserved by each running container",
+      "source": "command",
+      "command": "VDC_CONTAINERS=http://127.0.0.1:8091 python3 ../vdc-containers/examples/containers.py mem_gb",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "GB-hour",
+      "price": 0.004
+    },
+    {
+      "name": "tunnels",
+      "label": "Public tunnels",
+      "description": "each open Cloudflare tunnel to a VM",
+      "source": "tunnels",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "tunnel-hour",
+      "price": 0.01
+    },
+    {
+      "name": "disk",
+      "label": "Disk, allocated",
+      "description": "the machine type's disk, also while the VM is stopped",
+      "source": "vm",
+      "value": "disk_gb",
+      "when": "always",
+      "kind": "gauge",
+      "per": "month",
+      "unit": "GB-month",
+      "price": 0.1
+    },
+    {
+      "name": "paas-app-hours",
+      "label": "PaaS app replica-hours",
+      "description": "healthy replicas of each PaaS app (paasd /v1/usage)",
+      "source": "command",
+      "command": "sh /opt/vdc-meter/paas-env.sh python3 /opt/vdc-meter/paas_usage.py app-hours",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "replica-hour",
+      "price": 0.005
+    },
+    {
+      "name": "paas-requests",
+      "label": "PaaS app requests",
+      "description": "requests at each PaaS app's router",
+      "source": "command",
+      "command": "sh /opt/vdc-meter/paas-env.sh python3 /opt/vdc-meter/paas_usage.py requests",
+      "kind": "amount",
+      "unit": "request",
+      "price": 1e-05
+    },
+    {
+      "name": "saas-requests",
+      "label": "SaaS requests per customer",
+      "description": "requests of each customer of the SaaS app",
+      "source": "command",
+      "command": "sh /opt/vdc-meter/paas-env.sh python3 /opt/vdc-meter/paas_usage.py saas",
+      "kind": "amount",
+      "unit": "request",
+      "price": 2e-05
+    }
+  ]
+}

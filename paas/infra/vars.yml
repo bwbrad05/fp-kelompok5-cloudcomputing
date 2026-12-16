@@ -1,0 +1,42 @@
+# vars.yml - the desired state of the PaaS, in one place. Every play reads this file.
+# Nothing here is a real address: the API and the campus host come from the environment.
+
+# the cloud API and the container service (the same environment as iac-lab's vdc.py)
+vdc_api: "{{ lookup('env', 'VDC_API') | regex_replace('/$', '') }}"
+vdc_containers: "{{ lookup('env', 'VDC_CONTAINERS') or (vdc_api | regex_replace(':[0-9]+$', ':8091')) ~ '/addon/containers' }}"
+
+# the tenant account paasd itself runs as (a member of the PaaS tenant; the provider creates it at
+# onboarding). Falls back to the account running Ansible.
+paasd_user: "{{ lookup('env', 'PAASD_USER') or lookup('env', 'VDC_USER') }}"
+paasd_pass: "{{ lookup('env', 'PAASD_PASS') or lookup('env', 'VDC_PASS') }}"
+
+ssh_public_key: "{{ lookup('env', 'VDC_SSH_PUBKEY') or (lookup('env', 'HOME') + '/.ssh/id_ed25519.pub') }}"
+
+# the control-plane VM: paasd + the platform's PostgreSQL. It asks the scheduler for the hub's
+# PC (hint prefer_host, read by provider/scheduler/paas-spread.sh): the hub host is never pulled.
+core:
+  name: paas-core
+  flavor: medium
+  image: alpine
+  hints: {prefer_host: "{{ lookup('env', 'PAAS_CORE_HOST') or '1' }}"}
+
+paasd_port: 8080                 # on paas-core; reached from campus through the campus port below
+paasd_campus_port: "{{ (lookup('env', 'PAASD_CAMPUS_PORT') or '0') | int }}"   # 0: the next free one
+paasd_dir: /opt/paasd
+
+# managed PostgreSQL for the apps: one database and one owner per entry. An app gets its
+# DATABASE_URL with `paas deploy APP IMAGE --db NAME`.
+databases: [saas, saas_staging]
+
+# container hosts kept ready (empty) so a scale-up does not wait for a new VM; 0 = none
+spare_hosts: 1
+
+# the sample app of D3 (paas deploy from a teammate); empty image = none
+sample_app: {name: hello, image: "nginxdemos/hello:plain-text", port: 80, replicas: 2}
+
+# passwords and tokens: made on the first run, kept in .secrets/ (not in git). The pipeline keeps
+# them in the repository's secrets and writes them back before every run (VDC_SECRETS_DIR).
+secrets: "{{ lookup('env', 'VDC_SECRETS_DIR') or (playbook_dir + '/.secrets') }}"
+deploy_token: "{{ lookup('ansible.builtin.password', secrets + '/paas_deploy_token', chars=['ascii_letters', 'digits'], length=40) }}"
+read_token: "{{ lookup('ansible.builtin.password', secrets + '/paas_read_token', chars=['ascii_letters', 'digits'], length=40) }}"
+# each database's password: secrets/db_<name>, made the same way (see db_password in postgres.yml)

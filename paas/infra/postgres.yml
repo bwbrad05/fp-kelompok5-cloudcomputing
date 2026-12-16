@@ -1,0 +1,91 @@
+# postgres.yml - step 2: paas-core runs PostgreSQL, the platform's managed database service, with
+# one database and one owner per entry of `databases` (vars.yml). The apps reach it over the tenant
+# subnet; paasd hands each app its DATABASE_URL (paas deploy ... --db NAME).
+
+- name: PostgreSQL on paas-core
+  hosts: core
+  become: true
+  gather_facts: false
+  vars_files: [vars.yml]
+  vars:
+    pg: &pg
+      login_user: postgres
+      login_unix_socket: /run/postgresql
+  tasks:
+    - name: SSH answers (a new VM needs a minute)
+      ansible.builtin.wait_for_connection: {timeout: 300}
+
+    - name: PostgreSQL is installed (psycopg2 for Ansible's postgresql modules)
+      community.general.apk:
+        name: [postgresql16, postgresql16-contrib, py3-psycopg2]
+        update_cache: true
+
+    - name: The cluster is initialised
+      ansible.builtin.command: /etc/init.d/postgresql setup
+      args:
+        creates: /var/lib/postgresql/16/data/PG_VERSION
+
+    - name: PostgreSQL runs, now and after a reboot
+      ansible.builtin.service: {name: postgresql, state: started, enabled: true}
+
+    - name: It listens on every address of the VM (postgresql.auto.conf)
+      community.postgresql.postgresql_set:
+        <<: *pg
+        name: listen_addresses
+        value: "*"
+      become_user: postgres
+      register: listen
+
+    - name: Where pg_hba.conf is
+      community.postgresql.postgresql_query:
+        <<: *pg
+        query: SHOW hba_file
+      become_user: postgres
+      check_mode: false
+      changed_when: false
+      register: hba
+
+    - name: Apps on the tenant subnet log in with a password, each to its own database only
+      community.postgresql.postgresql_pg_hba:
+        dest: "{{ hba.query_result[0].hba_file }}"
+        contype: host
+        databases: "{{ item }}"
+        users: "{{ item }}"
+        source: "{{ tenant_subnet }}"
+        method: scram-sha-256
+      loop: "{{ databases }}"
+      register: hba_rules
+
+    - name: Restart for listen_addresses, reload for pg_hba
+      ansible.builtin.service:
+        name: postgresql
+        state: "{{ 'restarted' if listen.restart_required | default(false) else 'reloaded' }}"
+      when: listen is changed or hba_rules is changed
+
+    - name: The owner of each database exists
+      community.postgresql.postgresql_user:
+        <<: *pg
+        name: "{{ item }}"
+        password: "{{ lookup('ansible.builtin.password', secrets + '/db_' + item, chars=['ascii_letters', 'digits'], length=24) }}"
+      become_user: postgres
+      loop: "{{ databases }}"
+      no_log: true
+
+    - name: Each database exists, owned by its user
+      community.postgresql.postgresql_db:
+        <<: *pg
+        name: "{{ item }}"
+        owner: "{{ item }}"
+      become_user: postgres
+      loop: "{{ databases }}"
+
+    - name: Nobody else may connect to a database
+      community.postgresql.postgresql_privs:
+        <<: *pg
+        database: "{{ item }}"
+        type: database
+        privs: CONNECT
+        role: PUBLIC
+        state: absent
+      become_user: postgres
+      loop: "{{ databases }}"

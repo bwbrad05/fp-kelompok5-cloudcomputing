@@ -1,0 +1,41 @@
+# smoke.yml - does the PaaS work? paasd answers from campus, its loop runs, the sample app
+# answers on its campus URL. Changes nothing.
+#   ansible-playbook core.yml smoke.yml        (core.yml first: it finds the PaaS URL)
+
+- name: Smoke test of the PaaS
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files: [vars.yml]
+  vars:
+    paas_url: "{{ hostvars[groups['core'][0]].paas_url }}"
+    paas_headers: {Authorization: "Bearer {{ read_token }}"}
+  tasks:
+    - name: paasd answers and its reconcile loop is alive
+      ansible.builtin.uri: {url: "{{ paas_url }}/healthz", return_content: true}
+      register: h
+      failed_when: h.status != 200 or not h.json.ok
+      check_mode: false
+
+    - name: The sample app is rolled out
+      ansible.builtin.uri: {url: "{{ paas_url }}/v1/apps/{{ sample_app.name }}", headers: "{{ paas_headers }}"}
+      register: app
+      until: app.json.rollout == 'done' and app.json.url
+      retries: 60
+      delay: 10
+      check_mode: false
+      no_log: true
+      when: sample_app.image
+
+    - name: The sample app answers on its campus URL
+      ansible.builtin.uri: {url: "{{ app.json.url }}", return_content: true}
+      register: page
+      until: page.status == 200
+      retries: 12
+      delay: 5
+      check_mode: false
+      when: sample_app.image
+
+    - name: Result
+      ansible.builtin.debug:
+        msg: "PaaS {{ paas_url }} ok; {{ sample_app.name }} at {{ app.json.url | default('-') }} on {{ app.json.hosts | default([]) | length }} host(s)"
