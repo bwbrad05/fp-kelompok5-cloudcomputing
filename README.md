@@ -1,7 +1,10 @@
 # Final project: a cloud provider on vdc-cluster
 
-The team repo. The kit (`vdc-cluster`, `vdc-containers`, `vdc-portal`, `iac-lab`) is used as it
-is and is **not** in here; everything we built is.
+The four supplied tools are under [kit/](kit/), copied unchanged from cloud2023
+at commit `5c4bb7383d82cf3d97463972e0c37b7213884d95`. For a new installation,
+start in `kit/vdc-cluster`. Existing servers should keep using their original kit
+directory because it holds the running VM disks, keys and service state.
+The workflows still use `tools/iac-lab`. See the [router incident report](evidence/router-502.md).
 
 ```
 SaaS   saas/        Notes: multi-tenant, row-level security, usage per customer
@@ -40,7 +43,7 @@ IaaS   vdc-cluster (kit) + provider/   catalog, prices, quotas, meter, scheduler
 ```sh
 python3 paas/tests/test_paasd.py      # the reconcile loop: spread, rolling update, bad version, laptop pull, autoscale, hosts
 python3 paas/tests/test_cli.py        # the PaaS API + CLI end to end
-sh ../vdc-cluster/scheduler/test-plugin.sh provider/scheduler/paas-spread.sh
+sh kit/vdc-cluster/scheduler/test-plugin.sh provider/scheduler/paas-spread.sh
 cd saas && TEST_DATABASE_URL=... pytest -q && ruff check app tests
 ```
 
