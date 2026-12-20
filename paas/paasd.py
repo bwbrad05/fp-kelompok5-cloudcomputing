@@ -556,7 +556,7 @@ class Controller:
             kit.ctr("DELETE", f"/{router['name']}", ok404=True)
             self.forget(router["name"])
             router = None
-        elif router is None and not frozen and f"{name}-rt" not in ctrs:
+        elif router is None and endpoints and not frozen and f"{name}-rt" not in ctrs:
             store.event(name, "creating the router")
             self.created = True
             kit.ctr("POST", "", {"name": f"{name}-rt", "image": Conf.router_image, "command": ["sh", "-c", ROUTER_BOOT],
@@ -578,8 +578,17 @@ class Controller:
                     store.event(name, f"router now sends to {len(endpoints)} replica(s): "
                                       + ", ".join(f"{i}:{p}" for i, p in sorted(endpoints)))
                 else:
-                    store.event(name, f"router reload failed: {(r or {}).get('output', '')[-300:]}")
-            self.ensure_port(a, router, hosts, ports)
+                    rok = False
+                    error = (r or {}).get("output", "").strip()
+                    store.event(name, f"router reload failed: {error[-300:]}")
+                    # Some kit versions reject multi-argument exec. Pass the new
+                    # upstreams via the router's startup environment instead.
+                    if error == "vdc-host: 3" and endpoints and not frozen:
+                        store.event(name, "exec unavailable: replacing router with healthy upstreams")
+                        kit.ctr("DELETE", f"/{router['name']}", ok404=True)
+                        self.forget(router["name"])
+            if rok:
+                self.ensure_port(a, router, hosts, ports)
 
         # 4. autoscale
         if rps is not None and (a["target_rps"] or 0) > 0 and not failed:
@@ -592,7 +601,8 @@ class Controller:
         ready_hosts = sum(1 for h in hosts.values() if h["status"] == "ready" and h["name"] not in lost)
         store.x("INSERT INTO samples VALUES (?,?,?,?,?,?)",
                 (time.time(), name, rps if rps is not None else -1, want, len(healthy_all), ready_hosts))
-        rollout = "failed" if failed else ("in progress" if old or pending or len(cur) != want else "done")
+        routing_pending = want > 0 and (not rok or len(endpoints) < want)
+        rollout = "failed" if failed else ("in progress" if old or pending or len(cur) != want or routing_pending else "done")
         self.view[name] = dict(
             rollout=rollout, healthy=len(healthy_all), rps=rps,
             router=dict(name=f"{name}-rt", ok=rok, host=(router or {}).get("host")),

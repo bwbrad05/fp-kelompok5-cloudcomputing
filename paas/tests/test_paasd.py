@@ -179,6 +179,29 @@ class PaasdTest(unittest.TestCase):
         self.assertEqual(len(self.cloud.ports), 1)
         self.assertEqual(paasd.store.app("web")["campus_port"], port, "the campus port stays")
 
+    def test_rejected_reload_replaces_only_router_and_keeps_url(self):
+        self.deploy("web", image="app:v1", port=8080, replicas=1)
+        self.ticks(3)
+        url = paasd.store.app("web")["url"]
+        replica = self.cloud.ctrs["web-r1"]
+        original = self.cloud.ctr
+
+        def reject_exec(method, sub="", *args, **kwargs):
+            if sub.endswith("/exec"):
+                return {"exit_code": 1, "output": "vdc-host: 3\n"}
+            return original(method, sub, *args, **kwargs)
+
+        self.cloud.ctr = reject_exec
+        self.ctl.pushed.clear()
+        self.ticks()
+        self.assertEqual(self.ctl.view["web"]["rollout"], "in progress")
+        self.assertNotIn("web-rt", self.cloud.ctrs)
+        self.ticks(4)
+        self.assertIs(replica, self.cloud.ctrs["web-r1"])
+        self.assertEqual(len(self.cloud.upstreams("web")), 1)
+        self.assertEqual(paasd.store.app("web")["url"], url)
+        self.assertEqual(self.ctl.view["web"]["rollout"], "done")
+
     def test_scale_up_and_down_and_host_scale_down(self):
         self.deploy("web", image="nginx:alpine", port=80, replicas=1)
         self.ticks(3)
