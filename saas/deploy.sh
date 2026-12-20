@@ -18,15 +18,14 @@ paas() { python3 "$here/../paas/paas.py" "$@"; }
 version=${image##*:}
 
 case $app in
-  saas)         db=saas;         replicas=2 ;;
-  saas-staging) db=saas_staging; replicas=1 ;;
+  saas)         db=saas;         replicas=2; set -- ;;
+  # Leave room for a production replica on the same container host.
+  saas-staging) db=saas_staging; replicas=1; set -- --mem 256 ;;
   *) echo "APP: saas or saas-staging" >&2; exit 2 ;;
 esac
 
-first=""
-paas status "$app" >/dev/null 2>&1 || first="--replicas $replicas"     # later: the autoscaler decides
-# shellcheck disable=SC2086
-paas deploy "$app" "$image" --port 8080 --health /healthz --db "$db" $first \
+paas status "$app" >/dev/null 2>&1 || set -- "$@" --replicas "$replicas"
+paas deploy "$app" "$image" --port 8080 --health /healthz --db "$db" "$@" \
     --env "SECRET_KEY=$SAAS_SECRET_KEY" --env "USAGE_TOKEN=$SAAS_USAGE_TOKEN" --env "APP_VERSION=$version" \
     --timeout "${DEPLOY_TIMEOUT:-900}"
 
