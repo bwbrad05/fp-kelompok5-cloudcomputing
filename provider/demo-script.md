@@ -16,6 +16,25 @@ Fill in the names, then rehearse the whole thing once with a stopwatch.
 
 ---
 
+## The day, start to end
+
+| When | Who | What |
+|---|---|---|
+| T−60 min | role 1 | Log in: one SSH window on server02 (main), a second on server02 (watch), one on `<host-2>`. Run "One hour before" below. |
+| T−45 | role 5 | Start the GitHub runner on the WSL laptop; check the repository variables; prepare the one-line change on a branch. |
+| T−40 | everyone | Open on the laptop: API docs, portal (logged out), Notes, GitHub Actions, the probe in PowerShell (not started). Close everything private; set the browser zoom so the projector is readable. |
+| T−30 | role 4 | Run the meter report once (part 1c), so you know it prints. |
+| T−15 | role 1 | Last check: `vdc hubctl nodes` (5 Ready), `vdc hubctl vms` (one `ctr-paas-N` on hv201/hv202), `paas status saas` (2 healthy). |
+| T−5 | everyone | Phones silent; this script open on one screen; stopwatch ready. |
+| 0:00–10:00 | roles 3, 2, 4 | Part 1: provider, a customer serving themself, the bill. |
+| 10:00–15:00 | role 5 | Part 2: pipeline started, `paas deploy hello`, delete it, pipeline reaches production. |
+| 15:00–20:00 | role 3 | Part 3: two teams, isolation. The lecturer may pull `<host-2>` from here on: part 5. |
+| 20:00–25:00 | role 5 | Part 4: load test, 2 → 3 replicas. |
+| 25:00–30:00 | role 1 | Part 5 if it hasn't happened yet: ask the lecturer to pull, or cut `<host-2>` ourselves. Read out the timeline. |
+| after | role 1 | "Bring it back", then "Afterwards" at the end of this script. |
+
+---
+
 ## One hour before
 
 **[S2]**, in this order. Keep this terminal open for the whole demo.
