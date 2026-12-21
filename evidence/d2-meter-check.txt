@@ -1,0 +1,22 @@
+METRIC         TENANT         VM                VALUE     QUANTITY UNIT                 COST
+container-vcpu acceptance     ctr:accept-nginx      0.500     0.041667 vCPU-hour        0.000417
+container-vcpu paas           ctr:saas-r12      0.500     0.041667 vCPU-hour        0.000417
+container-vcpu paas           ctr:saas-r4       0.500     0.041667 vCPU-hour        0.000417
+container-vcpu paas           ctr:saas-rt       0.500     0.041667 vCPU-hour        0.000417
+container-vcpu paas           ctr:saas-staging-rt      0.500     0.041667 vCPU-hour        0.000417
+container-mem  acceptance     ctr:accept-nginx      0.250     0.020833 GB-hour          0.000083
+container-mem  paas           ctr:saas-r12      0.376     0.031333 GB-hour          0.000125
+container-mem  paas           ctr:saas-r4       0.376     0.031333 GB-hour          0.000125
+container-mem  paas           ctr:saas-rt       0.062     0.005208 GB-hour          0.000021
+container-mem  paas           ctr:saas-staging-rt      0.062     0.005208 GB-hour          0.000021
+disk           acceptance     ctr-acceptan-1     10.000     0.001142 GB-month         0.000114
+disk           paas           ctr-paas-1       10.000     0.001142 GB-month         0.000114
+disk           paas           ctr-paas-2       10.000     0.001142 GB-month         0.000114
+disk           paas           paas-core        10.000     0.001142 GB-month         0.000114
+paas-app-hours paas           app:saas          2.000     0.166667 replica-hour     0.000833
+paas-app-hours paas           app:saas-staging      0.000     0.000000 replica-hour     0.000000
+paas-requests  paas           app:saas          1.000     1.000000 request          0.000010
+paas-requests  paas           app:saas-staging      0.000     0.000000 request          0.000000
+saas-requests  paas           saas:customer-A      0.000     0.000000 request          0.000000
+saas-requests  paas           saas:customer-B       0.000     0.000000 request          0.000000
+one round of 5 min: 0.003759

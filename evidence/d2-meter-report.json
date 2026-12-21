@@ -1,0 +1,64 @@
+{
+  "since": "2026-11-21T16:22:17Z",
+  "until": "2026-12-21T16:22:17Z",
+  "lines": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "acceptance",
+      "vm": "ctr:accept-nginx",
+      "quantity": 0.0208,
+      "cost": 0.0001
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "acceptance",
+      "vm": "ctr:accept-nginx",
+      "quantity": 0.0417,
+      "cost": 0.0004
+    },
+    {
+      "metric": "disk",
+      "label": "Disk, allocated",
+      "unit": "GB-month",
+      "tenant": "acceptance",
+      "vm": "ctr-acceptan-1",
+      "quantity": 0.0023,
+      "cost": 0.0002
+    }
+  ],
+  "metrics": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "quantity": 0.0208,
+      "cost": 0.0001
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "quantity": 0.0417,
+      "cost": 0.0004
+    },
+    {
+      "metric": "disk",
+      "label": "Disk, allocated",
+      "unit": "GB-month",
+      "quantity": 0.0023,
+      "cost": 0.0002
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-21",
+      "cost": 0.0007
+    }
+  ],
+  "total_cost": 0.0007,
+  "rate_per_hour": 0.00737
+}
