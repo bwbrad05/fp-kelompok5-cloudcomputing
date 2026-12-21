@@ -7,7 +7,7 @@ subtitle: "Final project report, Cloud Computing"
      (section 5, after the demo), the D2 acceptance form (evidence/d2-acceptance.md), names and roles
      in section 10, and the ledger's final numbers (section 7, refresh after the demo). No real IP
      addresses: write <lab-pc>, <hub>, <host-2>. Build the PDF with
-     `pandoc report/report.md -o report.pdf` (or paste into the report template). Keep it at 15 pages
+     `powershell -File report/build-pdf.ps1` (pandoc + Edge, no LaTeX). Keep it at 15 pages
      plus appendices. -->
 
 # 1. Architecture
@@ -28,7 +28,8 @@ through its API, with a tenant token.
  │          ▲ cloud API (tenant token)                                         │
  │ IaaS   vdc-cluster: hub, spokes hv<ID><NN>, cloud API, portal, meter, edge  │
  └──────────────────────────────────────────────────────────────────────────────┘
-   host 1 <hub> (server02): hub, hv101, hv102, paas-core     host 2 (server03, WireGuard): hv201, hv202
+   host 1 <hub> (server02): hub, hv101, hv102, paas-core
+   host 2 <host-2> (server03, WireGuard): hv201, hv202
 ```
 
 Before the demo: container host `ctr-paas-2` (hv102, host 1) runs the router `saas-rt` and replica
