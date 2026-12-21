@@ -26,12 +26,24 @@ Fill in the names, then rehearse the whole thing once with a stopwatch.
 | T−30 | role 4 | Run the meter report once (part 1c), so you know it prints. |
 | T−15 | role 1 | Last check: `vdc hubctl nodes` (5 Ready), `vdc hubctl vms` (one `ctr-paas-N` on hv201/hv202), `paas status saas` (2 healthy). |
 | T−5 | everyone | Phones silent; this script open on one screen; stopwatch ready. |
-| 0:00–10:00 | roles 3, 2, 4 | Part 1: provider, a customer serving themself, the bill. |
-| 10:00–15:00 | role 5 | Part 2: pipeline started, `paas deploy hello`, delete it, pipeline reaches production. |
-| 15:00–20:00 | role 3 | Part 3: two teams, isolation. The lecturer may pull `<host-2>` from here on: part 5. |
+| 0:00–10:00 | roles 3, 2, 4 | Part 1: provider, a customer serving themself (delete their container **and its host** after), the bill. |
+| 10:00–14:00 | role 3 | Part 3: two teams, isolation. End with: "now please pull the second machine." |
+| 14:00–20:00 | role 1 | Part 5: the pull, read out the timeline, then "Bring it back". |
 | 20:00–25:00 | role 5 | Part 4: load test, 2 → 3 replicas. |
-| 25:00–30:00 | role 1 | Part 5 if it hasn't happened yet: ask the lecturer to pull, or cut `<host-2>` ourselves. Read out the timeline. |
-| after | role 1 | "Bring it back", then "Afterwards" at the end of this script. |
+| 25:00–30:00 | role 5 | Part 2: the platform: CLI, the pipeline (live only if 5 min are left, else the screenshots). |
+| after | role 1 | "Afterwards" at the end of this script. |
+
+### Why this order: memory
+
+Every new container host needs 1,024 MB free on **one** spoke, and after the platform, the SaaS
+and the paas-core VM only two spokes have that: hv101 (server02) and hv202 (`<host-2>`). Each of
+these takes one such slot while it runs: the customer's container (part 1b), the replacement
+replica after the pull (part 5, and it must be on server02), the third replica (part 4), the
+pipeline's staging replica and its rolling update (part 2). So the pull comes before anything else
+can take server02's slot, the customer's container host is deleted right after part 1b, and the
+pipeline runs last. On 21/12 a rolling update with no free slot was stopped by paasd after three
+tries while the old version kept running (`evidence/d3-cli.txt`): safe, but not what we want to
+show.
 
 ---
 
@@ -55,6 +67,9 @@ vdc hubctl vms                  # one ctr-paas-N on hv101/hv102, one on hv201/hv
 Checklist:
 
 - [ ] All five nodes `Ready`. If hv201/hv202 are not: on `<host-2>`, `cd ~/vdc-host-2 && sudo ./cluster.sh net-up`.
+- [ ] Two free slots: `vdc hubctl nodes` shows **1465** MB free on hv101 and on hv202. If a
+  leftover VM sits there (`vdc hubctl vms`: e.g. the acceptance test's `ctr-acceptan-1`, or a
+  `hello`), remove it first (portal as that tenant: delete the container, then the empty container host).
 - [ ] `saas`: 2 healthy replicas, one container host on `<host-2>`'s spokes, router `(ok)`.
   If both replicas are on server02: `python3 paas/paas.py autoscale saas --min 1 --max 1 --rps 15`,
   wait 5 min, then `--min 2 --max 2`, wait 4 min, check `vdc hubctl vms` again.
@@ -112,7 +127,9 @@ quota, admin `demo-admin`. Note the password it shows (privately).
 > lab PC: broad network access. The VM and the container host were placed by the hub's scheduler
 > on whichever node had room: resource pooling."
 
-Then delete the container and the VM: memory is tight and the later parts need it.
+Then, still as `demo-admin`: delete the container, **then the now empty container host**
+(Container hosts → delete), then the VM. The container host is a 1 GB VM that stays otherwise, and
+part 5 needs that memory.
 
 ### 1c. What it costs (role 4, 3 min)
 
@@ -131,28 +148,28 @@ Fallback: `evidence/d4-usage-combined.json`.
 
 ---
 
-## Part 2: the platform (10:00–15:00, role 5)
+## Part 2: the platform (25:00–30:00, role 5)
 
-Start the pipeline first, it takes a few minutes:
+Only if 5 minutes are left, start the pipeline live; otherwise skip to the screenshots below.
 
 **[LAP]** GitHub: merge the one-line change into `main`. Open the Actions tab.
 
-While it runs, deploy something new with the CLI:
+While it runs (or instead), the CLI on the live platform:
 
 ```bash
-[S2] python3 paas/paas.py deploy hello nginxdemos/hello:plain-text --port 80 --replicas 1 --timeout 900
-[S2] python3 paas/paas.py url hello
+[S2] python3 paas/paas.py list
+[S2] python3 paas/paas.py events saas | tail -15     # what the platform did during the pull and the load test
+[S2] python3 paas/paas.py usage
 ```
 
-> "One command: paasd asked the container service for room, which created a container host VM in
-> our own PaaS tenant, then the replica and an nginx router with a fixed campus port. Our PaaS is a
-> customer of our own IaaS, just like the demo tenant a minute ago."
+> "Every app gets the same thing from one command, `paas deploy`: paasd asks the container service
+> for room, the container service creates a container host VM in our own PaaS tenant if needed,
+> then the replicas and an nginx router with a fixed campus port. Our PaaS is a customer of our own
+> IaaS, like the demo tenant earlier. The whole platform is Ansible: running `site.yml` a second
+> time changes nothing."
 
-**[LAP]** open the hello URL. Then free its memory:
-
-```bash
-[S2] python3 paas/paas.py delete hello --yes
-```
+Show `evidence/d3-cli.txt` (deploy, env, logs, delete on the sample app) and
+`evidence/d3-site-second.txt` (`changed=0`) instead of deploying live: there is no memory for it.
 
 Back to Actions: test → build → staging (deploy + smoke test) → production (rolling update + smoke
 test). When production is green:
@@ -170,7 +187,7 @@ nothing was deployed).
 
 ---
 
-## Part 3: the SaaS and its customers (15:00–20:00, role 3)
+## Part 3: the SaaS and its customers (10:00–14:00, role 3)
 
 **[LAP]** Two people, two browsers (one normal, one private), both on `http://<lab-pc>:47001/`:
 
@@ -207,7 +224,7 @@ full up-and-down curve.
 
 ---
 
-## Part 5: the lecturer pulls a machine (during part 3 or 4, role 1)
+## Part 5: the lecturer pulls a machine (14:00–20:00, role 1)
 
 Before the pull, show where things run:
 
