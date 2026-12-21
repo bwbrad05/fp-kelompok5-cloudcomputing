@@ -36,6 +36,8 @@ env:
   PAAS_TOKEN: ${{ secrets.PAAS_TOKEN }}
   SAAS_SECRET_KEY: ${{ secrets.SAAS_SECRET_KEY }}
   SAAS_USAGE_TOKEN: ${{ secrets.SAAS_USAGE_TOKEN }}
+  SAAS_MIN_REPLICAS: ${{ vars.SAAS_MIN_REPLICAS }}       # optional; deploy.sh defaults to 1-2 replicas
+  SAAS_MAX_REPLICAS: ${{ vars.SAAS_MAX_REPLICAS }}
 
 jobs:
   test:

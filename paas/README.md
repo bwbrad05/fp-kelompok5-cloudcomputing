@@ -51,7 +51,7 @@ rollback reacts to. Deploying the same image and settings again changes nothing.
 | Concern | How |
 |---|---|
 | health | paas-core is in the tenant subnet, so it probes each replica directly at `<host-ip>:<host-port><health path>` and each router at `/__paas/status` (nginx `stub_status`, allowed only from paas-core) |
-| router | `nginx:alpine` with its config passed in an env variable at creation; later upstream changes are pushed with `POST /addon/containers/<router>/exec` + `nginx -s reload` |
+| router | `nginx:alpine` that pulls its config: every 3 s it fetches `GET /v1/router/<app>/conf` from paasd (HMAC token, md5 of what it has), checks it with `nginx -t` and reloads. No `exec` through the container service, whose helper rejects multi-argument commands (see `evidence/router-502.md`) |
 | one URL | the router is published `internal`; paasd opens the campus port itself (`POST /tenant/ports`) and, when the router moves, closes it and opens **the same number** again (`campus_port` in the request) |
 | spreading | a replica asks for just over half of a container host's free memory, so the container service's bin-packing can never put two on one host; the hosts are VMs placed by our scheduler policy `paas-spread`, which puts a tenant's guests on different laptops |
 | autoscale | requests per second = the router's request counter difference / time. Wanted replicas = ceil(rps / target), within min-max. Up after 2 samples above, down by one after 6 below and 60 s since the last change |

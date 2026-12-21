@@ -18,7 +18,7 @@ paas() { python3 "$here/../paas/paas.py" "$@"; }
 version=${image##*:}
 
 case $app in
-  saas)         db=saas;         replicas=2; set -- ;;
+  saas)         db=saas;         replicas=${SAAS_MIN_REPLICAS:-1}; set -- ;;
   # Leave room for a production replica on the same container host.
   saas-staging) db=saas_staging; replicas=1; set -- --mem 256 ;;
   *) echo "APP: saas or saas-staging" >&2; exit 2 ;;
@@ -30,7 +30,8 @@ paas deploy "$app" "$image" --port 8080 --health /healthz --db "$db" "$@" \
     --timeout "${DEPLOY_TIMEOUT:-900}"
 
 if [ "$app" = saas ]; then
-    # elasticity: one replica per 15 requests/second at the router, between 2 and 4
-    paas autoscale saas --min 2 --max "${SAAS_MAX_REPLICAS:-4}" --rps "${SAAS_RPS_PER_REPLICA:-15}"
+    # elasticity: one replica per 15 requests/second at the router. The defaults (1-2) fit the lab's
+    # memory; set the repository variables SAAS_MIN_REPLICAS / SAAS_MAX_REPLICAS when there is more.
+    paas autoscale saas --min "${SAAS_MIN_REPLICAS:-1}" --max "${SAAS_MAX_REPLICAS:-2}" --rps "${SAAS_RPS_PER_REPLICA:-15}"
 fi
 paas url "$app"

@@ -28,10 +28,12 @@ import base64
 import collections
 import concurrent.futures
 import hashlib
+import hmac
 import json
 import math
 import os
 import re
+import secrets
 import socket
 import sqlite3
 import sys
@@ -188,6 +190,7 @@ CREATE INDEX IF NOT EXISTS events_app ON events (app, ts);
 class Store:
     def __init__(self, path):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        self.path = path
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
@@ -272,6 +275,50 @@ server {{
 
 ROUTER_BOOT = 'echo "$PAAS_ROUTER_CONF" | base64 -d > /etc/nginx/conf.d/default.conf && exec nginx -g "daemon off;"'
 
+# A router that pulls its own config: every 3 s it asks paasd (PAAS_CONF_URL, over the tenant subnet)
+# for the upstream list, sending the md5 of what it has; on a change it checks and reloads nginx, and
+# keeps the old file if the new one doesn't pass `nginx -t`. nginx stays PID 1. This needs no
+# `exec` through the container service: the kit's vdc-host rejects an exec with more than one
+# argument ("vdc-host: 3", evidence/router-502.md), and the routers made before this one used it.
+ROUTER_PULL = ('C=/etc/nginx/conf.d/default.conf; echo "$PAAS_ROUTER_CONF" | base64 -d > $C; '
+               '( while sleep 3; do h=$(md5sum $C | cut -c1-32); '
+               'if wget -q -T 3 -O /tmp/c.new "$PAAS_CONF_URL&have=$h" && [ -s /tmp/c.new ] && ! cmp -s /tmp/c.new $C; '
+               'then cp $C /tmp/c.old; cp /tmp/c.new $C; if nginx -t -q; then nginx -s reload; else cp /tmp/c.old $C; fi; '
+               'fi; done ) & exec nginx -g "daemon off;"')
+
+
+def md5(s):
+    return hashlib.md5(s.encode()).hexdigest()
+
+
+_router_key = None
+
+
+def router_token(app):
+    """what a router shows to fetch its config: HMAC of the app name with a key kept next to the database"""
+    global _router_key
+    if _router_key is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(store.path)), "router.key")
+        if not os.path.exists(path):
+            with open(path, "w") as f:
+                f.write(secrets.token_hex(32))
+            os.chmod(path, 0o600)
+        with open(path) as f:
+            _router_key = f.read().strip().encode()
+    return hmac.new(_router_key, app.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def router_pull(app, token, have):
+    """GET /v1/router/<app>/conf: (status, body). Records what the router has now."""
+    if not hmac.compare_digest(str(token or ""), router_token(app)):
+        return 403, "forbidden\n"
+    if have:
+        ctl.router_have[app] = (have, time.time())
+    conf = ctl.desired.get(app)
+    if conf is None:
+        return 503, "not yet\n"                    # paasd just started: the router keeps what it has
+    return 200, conf
+
 
 def b64(s):
     return base64.b64encode(s.encode()).decode()
@@ -304,6 +351,8 @@ class Controller:
         self.fails = collections.Counter()            # container -> failed probes in a row
         self.first_running = {}                       # container -> when it was first seen running
         self.pushed = {}                              # router -> hash of the config it has
+        self.desired = {}                             # app -> the router config it should have
+        self.router_have = {}                         # app -> (md5 its router reported, when)
         self.last_req = {}                            # app -> (ts, requests counter of its router)
         self.hist = collections.defaultdict(lambda: collections.deque(maxlen=max(Conf.up_samples, Conf.down_samples)))
         self.last_change = {}                         # app -> ts of the last autoscale change
@@ -547,8 +596,12 @@ class Controller:
             if h and h.get("ip") and c["ports"]:
                 endpoints.append((h["ip"], c["ports"][0]["host_port"]))
         conf = router_conf(name, endpoints, self.my_ip())
+        self.desired[name] = conf
+        want_hash = md5(conf)
         rps = None
         rok = False
+        routed = False                                  # the router has today's upstream list
+        pull = bool(router and (router.get("env") or {}).get("PAAS_CONF_URL"))
         if router and router.get("host") in lost:
             router = None                               # evacuate() deletes it; recreated afterwards
         elif router and (router["status"] == "error" or (router["status"] == "running" and self.unhealthy(router["name"]))):
@@ -559,34 +612,45 @@ class Controller:
         elif router is None and endpoints and not frozen and f"{name}-rt" not in ctrs:
             store.event(name, "creating the router")
             self.created = True
-            kit.ctr("POST", "", {"name": f"{name}-rt", "image": Conf.router_image, "command": ["sh", "-c", ROUTER_BOOT],
-                                 "env": {"PAAS_APP": name, "PAAS_ROUTER_CONF": b64(conf)},
+            url = f"http://{self.my_ip()}:{Conf.port}/v1/router/{name}/conf?t={router_token(name)}"
+            kit.ctr("POST", "", {"name": f"{name}-rt", "image": Conf.router_image, "command": ["sh", "-c", ROUTER_PULL],
+                                 "env": {"PAAS_APP": name, "PAAS_ROUTER_CONF": b64(conf), "PAAS_CONF_URL": url},
                                  "cpus": 0.5, "mem_mb": Conf.router_mb, "ports": [80], "expose": "internal"})
-            self.pushed[f"{name}-rt"] = hashlib.sha1(conf.encode()).hexdigest()
+            self.pushed[f"{name}-rt"] = want_hash
+            self.router_have.pop(name, None)
         elif router and router["status"] == "running" and router["name"] in probes and probes[router["name"]][0]:
             rok = True
             body = probes[router["name"]][1]
             total = stub_requests(body)
             if total is not None:
                 rps = self.count_requests(a, total)
-            h = hashlib.sha1(conf.encode()).hexdigest()
-            if self.pushed.get(router["name"]) != h:
-                cmd = f"echo {b64(conf)} | base64 -d > /etc/nginx/conf.d/default.conf && nginx -t -q && nginx -s reload"
-                r = kit.ctr("POST", f"/{router['name']}/exec", {"command": ["sh", "-c", cmd]})
-                if r and r.get("exit_code") == 0:
-                    self.pushed[router["name"]] = h
-                    store.event(name, f"router now sends to {len(endpoints)} replica(s): "
-                                      + ", ".join(f"{i}:{p}" for i, p in sorted(endpoints)))
+            if pull:
+                have = self.router_have.get(name)
+                if have and time.time() - have[1] <= 6 * max(Conf.interval, 5):
+                    routed = have[0] == want_hash
+                    if routed and self.pushed.get(router["name"]) != want_hash:
+                        self.pushed[router["name"]] = want_hash
+                        store.event(name, f"router now sends to {len(endpoints)} replica(s): "
+                                          + ", ".join(f"{i}:{p}" for i, p in sorted(endpoints)))
                 else:
-                    rok = False
-                    error = (r or {}).get("output", "").strip()
-                    store.event(name, f"router reload failed: {error[-300:]}")
-                    # Some kit versions reject multi-argument exec. Pass the new
-                    # upstreams via the router's startup environment instead.
-                    if error == "vdc-host: 3" and endpoints and not frozen:
-                        store.event(name, "exec unavailable: replacing router with healthy upstreams")
+                    # it never fetched, or stopped: it serves the config it was created with
+                    routed = self.pushed.get(router["name"]) == want_hash
+                    started = self.first_running.get(router["name"])
+                    if not routed and endpoints and not frozen and started and time.time() - started > Conf.grace:
+                        store.event(name, "router does not fetch its config from paasd (can the container hosts "
+                                          "reach PAAS_SELF_IP:PAAS_PORT?): replacing it with the new upstreams")
                         kit.ctr("DELETE", f"/{router['name']}", ok404=True)
                         self.forget(router["name"])
+                        rok = False
+            elif self.pushed.get(router["name"]) == want_hash:
+                routed = True
+            elif endpoints and not frozen:
+                # a router from before the pull version: it can only change through exec, which the
+                # kit's vdc-host refuses; replace it once by a pulling router (same campus port)
+                store.event(name, "router of the old kind: replacing it by one that pulls its config")
+                kit.ctr("DELETE", f"/{router['name']}", ok404=True)
+                self.forget(router["name"])
+                rok = False
             if rok:
                 self.ensure_port(a, router, hosts, ports)
 
@@ -601,7 +665,7 @@ class Controller:
         ready_hosts = sum(1 for h in hosts.values() if h["status"] == "ready" and h["name"] not in lost)
         store.x("INSERT INTO samples VALUES (?,?,?,?,?,?)",
                 (time.time(), name, rps if rps is not None else -1, want, len(healthy_all), ready_hosts))
-        routing_pending = want > 0 and (not rok or len(endpoints) < want)
+        routing_pending = want > 0 and (not rok or not routed or len(endpoints) < want)
         rollout = "failed" if failed else ("in progress" if old or pending or len(cur) != want or routing_pending else "done")
         self.view[name] = dict(
             rollout=rollout, healthy=len(healthy_all), rps=rps,
@@ -614,6 +678,8 @@ class Controller:
         self.fails.pop(cname, None)
         self.first_running.pop(cname, None)
         self.pushed.pop(cname, None)
+        if cname.endswith("-rt"):
+            self.router_have.pop(cname[:-3], None)
 
     def create_replica(self, a):
         seq = (a["seq"] or 0) + 1
@@ -881,6 +947,9 @@ class Handler(BaseHTTPRequestHandler):
                 age = time.time() - ctl.last_tick if ctl.last_tick else None
                 ok = age is not None and age < 6 * Conf.interval + 60
                 return self.send(200 if ok else 503, {"ok": ok, "last_tick_s": age, "error": ctl.last_error})
+            if len(p) == 4 and p[:2] == ["v1", "router"] and p[3] == "conf" and m == "GET":
+                code, body = router_pull(p[2], query.get("t"), query.get("have"))
+                return self.send(code, body, "text/plain")
             auth = self.headers.get("Authorization", "")
             who = tokens().get(auth[7:]) if auth.startswith("Bearer ") else None
             if not who:

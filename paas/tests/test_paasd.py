@@ -27,6 +27,8 @@ class FakeCloud:
         self.hosts, self.ctrs, self.ports = {}, {}, []
         self.broken_images = set()        # images whose containers never answer
         self.router_conf = {}
+        self.router_pulls = True          # routers reach paasd for their config
+        self.execs = 0
         self.requests = {}                # router -> requests counter
         self.load = {}                    # app -> requests per tick
         self.n_host = 0
@@ -117,8 +119,9 @@ class FakeCloud:
         m = re.fullmatch(r"/([a-z0-9-]+)/exec", sub)
         if m and method == "POST":
             import base64
-            cmd = body["command"][2]
-            self.router_conf[m.group(1)] = base64.b64decode(cmd.split()[1]).decode()
+            self.execs += 1
+            if len(body["command"]) > 1:                  # the kit's vdc-host: `need $# 3` is always 3
+                return {"exit_code": 1, "output": "vdc-host: 3\n"}
             return {"exit_code": 0, "output": ""}
         raise AssertionError(f"unexpected container call {method} {sub}")
 
@@ -133,6 +136,14 @@ class FakeCloud:
                     return None, ""
                 if c["name"].endswith("-rt"):
                     app = c["name"][:-3]
+                    url = c["env"].get("PAAS_CONF_URL")
+                    if url and self.router_pulls:             # the router's own 3 s loop
+                        import hashlib
+                        tok = re.search(r"[?&]t=([0-9a-f]+)", url).group(1)
+                        have = hashlib.md5(self.router_conf[c["name"]].encode()).hexdigest()
+                        code, conf = paasd.router_pull(app, tok, have)
+                        if code == 200:
+                            self.router_conf[c["name"]] = conf
                     self.requests[c["name"]] += self.load.get(app, 0) + 1
                     n = self.requests[c["name"]]
                     return 200, f"Active connections: 1\nserver accepts handled requests\n {n} {n} {n}\n"
@@ -179,27 +190,46 @@ class PaasdTest(unittest.TestCase):
         self.assertEqual(len(self.cloud.ports), 1)
         self.assertEqual(paasd.store.app("web")["campus_port"], port, "the campus port stays")
 
-    def test_rejected_reload_replaces_only_router_and_keeps_url(self):
+    def test_router_pulls_config_without_exec(self):
+        self.deploy("web", image="app:v1", port=8080, replicas=1)
+        self.ticks(3)
+        router = self.cloud.ctrs["web-rt"]
+        self.assertIn("/v1/router/web/conf?t=", router["env"]["PAAS_CONF_URL"])
+        paasd.store.x("UPDATE apps SET replicas=3 WHERE name='web'")
+        self.ticks(4)
+        self.assertEqual(len(self.cloud.upstreams("web")), 3)
+        paasd.store.x("UPDATE apps SET replicas=1 WHERE name='web'")
+        self.ticks(4)
+        self.assertEqual(len(self.cloud.upstreams("web")), 1)
+        self.assertIs(router, self.cloud.ctrs["web-rt"], "the same router the whole time: no outage")
+        self.assertEqual(self.cloud.execs, 0, "no exec through the container service")
+        self.assertEqual(self.ctl.view["web"]["rollout"], "done")
+        self.assertEqual(paasd.router_pull("web", "wrong", None)[0], 403)
+
+    def test_old_router_replaced_once_and_keeps_url(self):
         self.deploy("web", image="app:v1", port=8080, replicas=1)
         self.ticks(3)
         url = paasd.store.app("web")["url"]
         replica = self.cloud.ctrs["web-r1"]
-        original = self.cloud.ctr
-
-        def reject_exec(method, sub="", *args, **kwargs):
-            if sub.endswith("/exec"):
-                return {"exit_code": 1, "output": "vdc-host: 3\n"}
-            return original(method, sub, *args, **kwargs)
-
-        self.cloud.ctr = reject_exec
-        self.ctl.pushed.clear()
+        del self.cloud.ctrs["web-rt"]["env"]["PAAS_CONF_URL"]       # made by the exec version of paasd
+        self.ctl.pushed.clear()                                     # paasd restarted
         self.ticks()
-        self.assertEqual(self.ctl.view["web"]["rollout"], "in progress")
         self.assertNotIn("web-rt", self.cloud.ctrs)
         self.ticks(4)
-        self.assertIs(replica, self.cloud.ctrs["web-r1"])
+        self.assertIn("PAAS_CONF_URL", self.cloud.ctrs["web-rt"]["env"])
+        self.assertIs(replica, self.cloud.ctrs["web-r1"], "replicas untouched")
         self.assertEqual(len(self.cloud.upstreams("web")), 1)
-        self.assertEqual(paasd.store.app("web")["url"], url)
+        self.assertEqual(paasd.store.app("web")["url"], url, "same campus URL")
+        self.assertEqual(self.ctl.view["web"]["rollout"], "done")
+
+    def test_router_that_cannot_reach_paasd_is_replaced(self):
+        self.cloud.router_pulls = False
+        self.deploy("web", image="app:v1", port=8080, replicas=1)
+        self.ticks(3)
+        self.assertEqual(self.ctl.view["web"]["rollout"], "done", "created with the right upstreams")
+        paasd.store.x("UPDATE apps SET replicas=2 WHERE name='web'")
+        self.ticks(6)
+        self.assertEqual(len(self.cloud.upstreams("web")), 2, "replaced with the new list")
         self.assertEqual(self.ctl.view["web"]["rollout"], "done")
 
     def test_scale_up_and_down_and_host_scale_down(self):

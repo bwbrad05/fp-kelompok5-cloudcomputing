@@ -52,3 +52,28 @@ healthy endpoints and replaces the router on this specific rejection. Replacemen
 can briefly interrupt requests. Live recovery and rolling-update continuity
 remain unverified. Attach the relevant redacted server logs when reporting this
 to the lecturer. The excerpts above are from the CLI only.
+
+## Follow-up: routers pull their configuration (no exec)
+
+The replacement workaround restarted the router on every change of the upstream list (scale up,
+scale down, rolling update, a lost host). Each restart dropped requests and could move the campus
+port. paasd now creates routers that fetch their own configuration instead:
+
+- the router container runs nginx as PID 1 and a small loop that asks paasd every 3 seconds for
+  `GET /v1/router/<app>/conf?t=<token>&have=<md5>` over the tenant subnet;
+- on a change it writes the file, runs `nginx -t` and `nginx -s reload`, and keeps the old file if
+  the test fails;
+- the token is an HMAC of the app name with a key kept next to paasd's database, so a router can
+  only read its own app's configuration;
+- paasd knows the router has the new list when the reported md5 matches, and only then reports
+  "router now sends to N replica(s)" and the rollout as done.
+
+No call goes through `exec`, so the vdc-host argument check no longer matters, and the kit stays
+unchanged. A router made by the earlier paasd is replaced once, keeping its campus port. If a
+router cannot reach paasd, paasd falls back to replacing it, as before.
+
+Offline tests: `test_router_pulls_config_without_exec`, `test_old_router_replaced_once_and_keeps_url`
+and `test_router_that_cannot_reach_paasd_is_replaced` in `paas/tests/test_paasd.py`. To check it on
+the cluster, scale an app from 1 to 2 replicas: `paas events <app>` must show
+`router now sends to 2 replica(s)` with no `replacing` line, and the router container keeps its name
+and host in `paas status <app>`.
