@@ -278,12 +278,12 @@ If it isn't back after 5 minutes: runbook section 4, "If after 5 minutes it is n
 ## Questions we should be ready for
 
 - **Why is the hub host never pulled?** It runs the hub, the cloud API and paas-core with the
-  database. In a real cloud they'd be replicated (report section 8: the SPOF we'd fix first).
+  database. In a real cloud they'd be replicated (report section 9: the SPOF we'd fix first).
 - **What if the router's host is pulled?** paasd makes a new router with the same campus port, but
   customers see errors until it runs (report section 5, what we would change).
 - **Where do the replicas go after a machine returns?** They stay where they are; paasd doesn't
   rebalance yet. We rebalance by hand before the demo.
-- **Who can see a tenant's traffic?** Anyone with root on a lab PC (report section 7, trust model).
+- **Who can see a tenant's traffic?** Anyone with root on a lab PC (report section 8, trust model).
 - **Why was the router replaced on every scale change before?** The kit's `vdc-host` rejects an
   exec with more than one argument; routers now pull their config from paasd
   (`evidence/router-502.md`).

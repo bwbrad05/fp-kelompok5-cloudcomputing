@@ -3,8 +3,10 @@ title: "Kelompok 5: a cloud provider on vdc-cluster"
 subtitle: "Final project report, Cloud Computing"
 ---
 
-<!-- Draft. Everything marked TODO needs a number, a screenshot or a teammate's text from the live
-     run. No real IP addresses: write <lab-pc>, <hub>, <laptop-N>. Build the PDF with
+<!-- State on 22/12 (before the demo). Still open, each marked TODO below: the real pull's timeline
+     (section 5, after the demo), the D2 acceptance form (evidence/d2-acceptance.md), names and roles
+     in section 10, and the ledger's final numbers (section 7, refresh after the demo). No real IP
+     addresses: write <lab-pc>, <hub>, <host-2>. Build the PDF with
      `pandoc report/report.md -o report.pdf` (or paste into the report template). Keep it at 15 pages
      plus appendices. -->
 
@@ -124,7 +126,8 @@ Timeline from `paas events saas` (`evidence/d5-pull-rehearsal.txt`) and the prob
 Every probe request returned 200: the customer saw no downtime, and capacity was back in under
 3 minutes (target: 5). The router never moved, so the campus URL never changed.
 
-TODO after the demo: the same table for the real pull.
+**The real pull, 22/12.** TODO after the demo: the same table from `~/d5-demo-events.txt` and the
+probe output (who pulled which PC, at what time, first and last failed probe if any).
 
 How it is meant to work: three failed probes in a row plus the container service unable to reach
 the host over SSH mark a container host as lost. paasd deletes its containers and the host, holds
@@ -147,19 +150,80 @@ What we would change:
 - **The router is still one container.** It sat on host 1 in the rehearsal; had it been on the
   pulled host, customers would have seen errors until paasd recreated it (same campus port).
 
-# 6. Contribution ledger
+# 6. Infrastructure as code and the pipelines
 
-| Laptop | Spokes | VM-hours hosted | VM-hours its owner's work used | Fair? |
+**The PaaS from an empty tenant.** `paas/infra/site.yml` imports four playbooks: `core.yml` (VM
+`paas-core` through the cloud API, its campus port, the inventory), `postgres.yml` (the managed
+database), `paasd.yml` (the PaaS API and its reconcile loop) and `apps.yml` (the sample app,
+deployed through the PaaS API like any customer's). Everything it creates is asked for through an
+API with the tenant's token; nothing is done by hand on a node.
+
+**Idempotence (D3).** We ran `site.yml` twice on the lab PC on 21/12 at 17:00 UTC:
+
+| Run | localhost | paas-core | What changed |
+|---|---|---|---|
+| first (`evidence/d3-site-first.txt`) | ok=15 changed=1 | ok=18 changed=0 | only the sample app `hello`, which did not exist yet |
+| second (`evidence/d3-site-second.txt`) | ok=14 changed=0 | ok=18 changed=0 | nothing |
+
+`paasd.yml` alone, rerun after the router change, also reports changed=0
+(`evidence/d3-paasd-rerun.txt`).
+
+**What running it taught us.** Three bugs only showed up when the playbooks ran on the lab PC
+instead of the runner:
+
+- *The campus address does not hairpin.* `apps.yml` called the PaaS API at its campus URL, which
+  is not reachable from the lab PC itself. It now uses the API's direct address when
+  `VDC_SSH_DIRECT` is set. The override first had no effect: `core.yml` sets a *fact* `paas_url`,
+  and facts win over play variables, so we renamed the playbook's variable to `api_url`.
+- *Types through templating.* The app's body was built field by field, so the port arrived as a
+  string and paasd answered 422. The body is now one expression with `| int`.
+- *A loopback cloud API.* One rerun wrote `VDC_API=http://127.0.0.1:36100` into paasd's
+  environment; from paas-core that is paas-core itself, so paasd could not log in and restarted in
+  a loop. `paasd.yml` now refuses a loopback address before it writes anything.
+
+**The CLI (`evidence/d3-cli.txt`).** On the app `site.yml` deployed: `paas list`, `status`,
+`env GREETING=from-the-cli`, `env`, `logs --tail 5`, `events`, `url`, `delete`. The `env` change is
+a new version, so paasd starts a rolling update: it *first* creates a replica of the new version,
+and only then stops an old one. There was no free 1,024 MB slot for a new container host at the
+time ("no node fits ctr-paas-4"), so after three failed tries paasd stopped the rollout and the old
+version kept serving: the failure a customer should get, not an outage.
+
+**Pipelines (D4).** `.github/workflows/saas.yml` runs on a self-hosted runner on the lab PC:
+test → build the image → staging (deploy + smoke test) → production (rolling update, with the
+previous image noted for a rollback). A commit with a failing test stops before staging
+(`evidence/d4-pipeline-stopped.png`); a good commit reaches production
+(`evidence/d4-pipeline-ok.png`). `.github/workflows/infra.yml` runs `vdc.py plan` and
+`site.yml --check --diff` on pull requests, and on main applies, smoke-tests and checks idempotence
+(a second `site.yml` must report changed=0). We found that its steps piped `ansible-playbook` into
+`tee` without `pipefail`, so a failed playbook still showed a green step; all steps now run under
+`bash -eo pipefail`.
+
+# 7. Contribution ledger
+
+Both machines are lab PCs, not personal laptops, and all of the team's work runs in one tenant,
+`paas`, so "its owner's work" cannot be split per machine. What each machine hosted, from
+`GET /provider/vms` (placement) and `/provider/usage` (VM-hours, 1/12 to 21/12 17:17 UTC):
+
+| VM (tenant) | VM-hours | Ran on |
+|---|---|---|
+| paas-core (paas) | 29.8 | hub, host 1 |
+| ctr-paas-2 (paas) | 25.8 | hv102, host 1 |
+| ctr-paas-1 (paas) | 16.3 | the name was reused: first on host 1 (deleted empty at 06:25 on 21/12), then on hv201, host 2, from 06:40 to the pull at 10:37 (4.0 h), and on hv201 again after we rebalanced |
+| ctr-paas-3 (paas) | 0.2 | the D3 sample app, deleted |
+| ctr-acceptan-1 (acceptance) | 0.9 | the Phase 5 test customer, deleted |
+
+| Machine | Spokes | In the cluster since | VM-hours hosted | Fair? |
 |---|---|---|---|---|
-| host 1 `<hub>` | hv101, hv102 | TODO | TODO | |
-| host 2 | hv201, hv202 | TODO | TODO | |
+| host 1 `<hub>` | hv101, hv102 | 20/12 | 56 to 68 (55.6 for paas-core and ctr-paas-2, plus the host 1 part of ctr-paas-1) | carries far more than its share, by design |
+| host 2 `<host-2>` | hv201, hv202 | 21/12 | at least 4.0, plus ctr-paas-1 since the rebalance | joined late; carries one replica so a pull is survivable |
 
-Hosted VM-hours: `GET /provider/vms` with each VM's node, times its running hours (`/provider/usage`).
-Used VM-hours: the VMs created by each owner's tenant or role (PaaS container hosts count for the
-PaaS owners, `acceptance` for role 3). The hub host carries the hub, paas-core and the database, so
-it hosts far more than it uses; that is the price of keeping it fixed.
+TODO after the demo: refresh both tables (the meter's last sample was 21/12 17:17 UTC).
 
-# 7. Trust model
+The hub host carries the hub, paas-core and the database, so it hosts far more than anyone uses on
+it; that is the price of keeping it fixed (section 9). Host 2 adds 2.9 GB of placeable memory (two
+spokes with 1,465 MB free each) and is what makes the laptop pull a test of anything.
+
+# 8. Trust model
 
 Every laptop holds the cluster's join token and the lab's SSH key, and root on a laptop sees the
 unencrypted Geneve traffic of the guests on its spokes. In practice any team member can join a rogue
@@ -174,7 +238,7 @@ every operator action. Our own parts follow the same ideas on a small scale: gen
 `.secrets/` and repository secrets, never in git; a read-only token for the meter; per-router
 HMAC tokens; row-level security so the app cannot leak across customers even with a bug.
 
-# 8. Single points of failure
+# 9. Single points of failure
 
 | | What fails | Fix first? |
 |---|---|---|
@@ -189,28 +253,74 @@ with the hub's state (`/var/lib/lab`, `state/cloud/cloud.db`) replicated; put th
 container service behind an address that can move (keepalived). The switch comes next: two
 switches, or WireGuard over the campus network as a fallback path, which the kit already supports.
 
-# 9. Individual sections
+# 10. Individual sections
 
-One page each: role, Part 2 work, what went wrong, what you learned.
+One page each: role, Part 2 work, what went wrong, what you learned. The two drafts below are built
+from the commits and the team log; each person rewrites their own in their words.
 
-## TODO name: role 1, DC operations / PaaS …
+## Bradley Widjaja: role TODO
 
-## TODO name: role 2, network and access / …
+*Part 2 work.* The first version of the repository (provider settings, PaaS, SaaS, pipelines,
+evidence tooling). On 21/12: routers that pull their configuration from paasd instead of being
+replaced on each change, and its rollout; the guard against a loopback cloud API in `paasd.yml`;
+joining the second lab PC as host 2 over WireGuard (hv201, hv202); the pull rehearsal; the D1
+screenshots from a campus PC; the D3 runs (`site.yml` twice, the CLI session) and the fixes to
+`apps.yml` they needed; `pipefail` in the infra pipeline; the demo script.
 
-## TODO name: role 3, service catalog / …
+*What went wrong.* After the router rollout paasd restarted in a loop: the rerun had written a
+loopback cloud API address into its environment, and from paas-core that address is paas-core
+itself. Joining host 2 stopped twice on missing packages (`wireguard-tools` on the hub host,
+`ping` for `mtu-check` on host 2). `apps.yml` failed three ways on the lab PC (campus URL does not
+hairpin, a fact hid our override, a port sent as a string).
 
-## TODO name: role 4, metering and billing / …
+*What I learned.* Push-based configuration through someone else's API breaks when that API
+changes its rules; pulling with a token is simpler and survives. Ansible facts override play
+variables. A pipeline that pipes into `tee` needs `pipefail` or it lies. TODO: own words.
 
-## TODO name: role 5, capacity and placement / …
+## whaleees (TODO full name): role TODO
 
-Material that already exists for these pages: the server01 conflict (another group's hub on the same
-switch; we moved to server02), the Packer and APT ordering problem, the 441 MB per node capacity
-finding, the router 502 incident and its two fixes (`evidence/router-502.md`), the empty meter
-report (the queried configuration had no samples), and the CI run that stopped on a failing test.
+*Part 2 work* (from the commits and the evidence). Brought up the cluster on server02 after the
+server01 conflict (another group's hub on the same switch); added hv102 after the 441 MB per node
+finding; diagnosed the router 502 incident and the first fix (`evidence/router-502.md`); capped
+staging at 256 MB so production fits; the load test and its graphs (`evidence/d4-*`); the catalog,
+container and metering evidence for D2; the pipeline runs (one reaching production, one stopped by
+a failing test).
+
+TODO: what went wrong, what you learned, in your own words.
+
+## TODO name: role TODO
+
+## TODO name: role TODO
+
+## TODO name: role TODO
+
+Material not yet used in a page: the Packer and APT ordering problem, and the empty meter report
+(the queried configuration had no samples).
 
 # Appendix A: the team log
 
-Paste `provider/team-log.md` here as it is.
+From `provider/team-log.md`, as it is. Times are UTC.
+
+| Date | Who | Command | Why |
+|---|---|---|---|
+| 2026-12-16 | Bradley | first commit of `final-project/` | provider settings, PaaS, SaaS, pipelines, evidence tooling |
+| 2026-12-20 | whaleees | moved from server01 to server02 | another group's hub ran on server01, on the same switch |
+| 2026-12-20 | whaleees | `cluster.sh host init 1 <nic>`, `init`, `build`, `up` on `<hub>` | hub host, Phase 1 |
+| 2026-12-20 | whaleees | `cluster.sh spoke add` (hv102) | each node had only 441 MB free; a container host needs 1,024 MB on one node |
+| 2026-12-20 | whaleees | `ansible-playbook site.yml`, `saas/deploy.sh` | the PaaS and Notes in production |
+| 2026-12-20 14:27 | whaleees | router reload failed (`vdc-host: 3`); paasd replaces the router | router 502 incident, `evidence/router-502.md` |
+| 2026-12-20 17:18 | whaleees | `sh evidence/loadtest.sh 300 40` from a campus PC | D4 elasticity: 1 → 2 → 1 replicas |
+| 2026-12-20 | whaleees | staging limited to 256 MB | leave room for production |
+| 2026-12-21 | Bradley | `ansible-playbook paasd.yml` (router pull) | routers pull their configuration; no more replacement on scaling |
+| 2026-12-21 | Bradley | rerun of `paasd.yml` with the campus cloud API address | paasd restarted in a loop with a loopback `VDC_API`; guard added to `paasd.yml` |
+| 2026-12-21 | Bradley | `apt install wireguard-tools` on `<hub>`; `cluster.sh host export <file> --remote 2` | prepare host 2 |
+| 2026-12-21 | Bradley | on `<host-2>`: `host init 2 --wg <hub>`, `net-up`, `apt install iputils-ping`, `mtu-check`, `spoke add 2`, `autostart on` | host 2 with hv201 and hv202 |
+| 2026-12-21 06:40 | Bradley | `paas autoscale saas --min 2 --max 2` | one replica on each host before the rehearsal |
+| 2026-12-21 10:36 | Bradley | host 2's WireGuard interface down | D5 pull rehearsal, `evidence/d5-pull-rehearsal.txt` |
+| 2026-12-21 | Bradley | `cluster.sh ssh hv201 virsh list --all`, then `net-up` on `<host-2>` | no stale guest before host 2 returns |
+| 2026-12-21 | Bradley | rebalance by hand: one replica back on hv201 | paasd does not rebalance after a return |
+| 2026-12-21 17:00 | Bradley | `ansible-playbook site.yml` twice; the CLI session | D3, `evidence/d3-*` |
+| 2026-12-21 | Bradley | deleted `accept-nginx`, `ctr-acceptan-1` and its campus port | Phase 5 leftovers held 1 GB on a spoke the demo needs |
 
 # Appendix B: evidence index
 
