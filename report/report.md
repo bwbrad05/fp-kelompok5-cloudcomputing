@@ -26,12 +26,12 @@ through its API, with a tenant token.
  │          ▲ cloud API (tenant token)                                         │
  │ IaaS   vdc-cluster: hub, spokes hv<ID><NN>, cloud API, portal, meter, edge  │
  └──────────────────────────────────────────────────────────────────────────────┘
-   <hub> server02 (host 1): hub, hv101, hv102, paas-core     <laptop-2>: hv201 …   TODO
+   host 1 <hub> (server02): hub, hv101, hv102, paas-core     host 2 (server03, WireGuard): hv201, hv202
 ```
 
-TODO: replace the bottom row with the final host plan (provider/host-plan.md): which laptop runs
-which spokes, and where each container host and replica sat during the demo
-(`paas hosts`, `hubctl vms`).
+Before the demo: container host `ctr-paas-2` (hv102, host 1) runs the router `saas-rt` and replica
+`saas-r4`; `ctr-paas-1` (hv201, host 2) runs the second replica, so losing either PC leaves one
+replica serving (`provider/host-plan.md`, `evidence/d1-nodes.txt`).
 
 | Layer | Runs on | Calls | Code |
 |---|---|---|---|
@@ -44,11 +44,11 @@ which spokes, and where each container host and replica sat during the demo
 
 | | IaaS / CaaS (provider) | PaaS | SaaS |
 |---|---|---|---|
-| On-demand self-service | A customer creates VMs, containers, keys and campus ports in the portal without us; Phase 5 acceptance test with tenant `acceptance`. *Evidence:* `evidence/d2-acceptance.md` TODO | `paas deploy` returns when the app runs; no ticket. *Evidence:* `evidence/d3-cli.txt` TODO | A team signs up and starts writing at once. *Evidence:* `evidence/d4-isolation.png` TODO |
-| Broad network access | `/docs`, the portal and guest ports from a campus PC outside the cluster, limited by `EDGE_ALLOW`. *Evidence:* `evidence/d1-docs-from-campus.png` TODO | one campus URL per app, kept when the router moves. *Evidence:* `evidence/router-502.md` | browser and JSON API (`X-API-Key`) from campus |
-| Resource pooling | spokes from every laptop in one pool; the hub places each VM. *Evidence:* `evidence/d1-nodes.txt` TODO | replicas of several apps share container hosts | all customers share one deployment and one database; row-level security keeps their rows apart |
-| Rapid elasticity | container hosts are created when replicas don't fit and deleted when empty (scale-down procedure) | autoscale on requests per second at the router. *Evidence:* `evidence/loadtest-*.png` TODO | absorbed the load test without a code change |
-| Measured service | VM-hours (kit), container vCPU- and GB-hours, tunnel-hours (`vdc_meter.py`). *Evidence:* `evidence/d2-meter-report.json` TODO | replica-hours and requests per app (`paas usage`, metrics `paas-app-hours`, `paas-requests`) | requests per customer (`/api/usage`, metric `saas-requests`) |
+| On-demand self-service | A customer creates VMs, containers, keys and campus ports in the portal without us; Phase 5 acceptance test with tenant `acceptance`. *Evidence:* `evidence/d2-container-nginx.png`, `evidence/d2-acceptance.md` | `paas deploy` returns when the app runs; no ticket. *Evidence:* `evidence/router-pull-after.txt` | A team signs up and starts writing at once. *Evidence:* shown live in the demo (two browsers, two teams) |
+| Broad network access | `/docs`, the portal and guest ports from a campus PC outside the cluster, limited by `EDGE_ALLOW`. *Evidence:* `evidence/d1-docs-from-campus.png`, `evidence/d1-portal-from-campus.png` | one campus URL per app, kept when the router moves. *Evidence:* `evidence/router-502.md` | browser and JSON API (`X-API-Key`) from campus |
+| Resource pooling | spokes from every laptop in one pool; the hub places each VM. *Evidence:* `evidence/d1-nodes.txt` | replicas of several apps share container hosts | all customers share one deployment and one database; row-level security keeps their rows apart |
+| Rapid elasticity | container hosts are created when replicas don't fit and deleted when empty (scale-down procedure) | autoscale on requests per second at the router. *Evidence:* `evidence/d4-scaling-cycle.png`, `evidence/d4-host-cycle.png` | absorbed the load test without a code change |
+| Measured service | VM-hours (kit), container vCPU- and GB-hours, tunnel-hours (`vdc_meter.py`). *Evidence:* `evidence/d2-meter-report.json`, `evidence/d4-usage-*.txt` | replica-hours and requests per app (`paas usage`, metrics `paas-app-hours`, `paas-requests`) | requests per customer (`/api/usage`, metric `saas-requests`) |
 
 # 3. Service catalog and pricing
 
@@ -82,17 +82,26 @@ of a container host's free memory, so two replicas never share a host; more repl
 makes the container service create a host (up to `--max-hosts 6`). A host empty for 120 s is deleted.
 
 **Load test.** 40 concurrent clients for 300 s from a campus PC (`evidence/loadtest.sh 300 40`).
-The request rate reached 19.88 requests per second, the autoscaler raised the target from one to
-two replicas, and returned to one at idle. TODO: insert `evidence/loadtest-<time>.png`, the peak
-latency and error rate from `loadtest-<time>.hey.txt`, and the time from the scale-up decision to
-the second healthy replica.
+The request rate passed the 15 requests per second threshold at about 17:18:45 UTC on 20/12 and
+peaked at 21.7; the autoscaler raised the target from one to two replicas at 17:19:12, the second
+replica was healthy about 20 s later, and the app returned to one replica at 17:20:42 once the load
+stopped.
+
+![Notes scaled from one replica to two and back](../evidence/d4-scaling-cycle.png)
+
+Of 1,580 client requests, 272 failed (82.8 % success). Almost all failures fall in the 20 seconds
+after 17:19:32, when paasd *replaced the router* because the kit's container service refused to
+reload it (`vdc-host: 3`, `evidence/router-502.md`). That made us change how routers get their
+configuration: they now pull it from paasd and reload themselves, so a scale change no longer
+replaces the router. After the change, losing a whole host during the pull rehearsal cost no
+customer request at all (section 5).
 
 **What limited us.** The first production deploy failed with 3.5 GiB free on server02, because the
 scheduler needs 1,024 MB free on *one* node for a new container host and each node had only 441 MB
 left: free memory summed over nodes is not usable capacity. We added hv102, removed the test app
 and capped staging at 256 MB. The hub (one VM on one PC) and the container hosts' size (`medium`)
-bound how far we can scale; physical laptops add the real headroom. TODO: final numbers after the
-laptops joined.
+bound how far we can scale. A second PC (host 2) added two spokes with 1,465 MB free each, enough
+for one more container host per spoke.
 
 # 5. The laptop pull
 
@@ -142,8 +151,8 @@ What we would change:
 
 | Laptop | Spokes | VM-hours hosted | VM-hours its owner's work used | Fair? |
 |---|---|---|---|---|
-| `<hub>` | hv101, hv102 | TODO | TODO | |
-| `<laptop-2>` | hv201 | TODO | TODO | |
+| host 1 `<hub>` | hv101, hv102 | TODO | TODO | |
+| host 2 | hv201, hv202 | TODO | TODO | |
 
 Hosted VM-hours: `GET /provider/vms` with each VM's node, times its running hours (`/provider/usage`).
 Used VM-hours: the VMs created by each owner's tenant or role (PaaS container hosts count for the
