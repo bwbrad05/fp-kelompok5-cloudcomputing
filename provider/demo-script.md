@@ -4,15 +4,13 @@ What each of us says and types, in order. Commands run in two places: **[S2]** i
 on the hub's lab PC (`<lab-pc>`, server02), **[LAP]** is a laptop on the campus network, outside
 the cluster. `<host-2>` is the second lab PC (server03, spokes hv201 and hv202).
 
-Fill in the names, then rehearse the whole thing once with a stopwatch.
+Two of us present; rehearse the whole thing once with a stopwatch.
 
-| Role | Name | Leads |
+| Who | Leads | Also |
 |---|---|---|
-| 1 DC operations | | part 5 (the pull) |
-| 2 Network and access | | part 1b (portal, campus ports) |
-| 3 Service catalog | | part 1a, part 3 (SaaS customers) |
-| 4 Metering and billing | | part 1c (meter, invoice) |
-| 5 Capacity and placement | | part 2 (PaaS), part 4 (scaling) |
+| whaleees | part 1 (provider, customer, bill), part 2 (the platform) | the runner and the meter before the start |
+| Bradley | part 4 (scaling), part 5 (the pull) | the SSH windows, the checks before the start, "Afterwards" |
+| both | part 3 (two teams, isolation) | one browser each |
 
 ---
 
@@ -20,18 +18,18 @@ Fill in the names, then rehearse the whole thing once with a stopwatch.
 
 | When | Who | What |
 |---|---|---|
-| T−60 min | role 1 | Log in: one SSH window on server02 (main), a second on server02 (watch), one on `<host-2>`. Run "One hour before" below. |
-| T−45 | role 5 | Start the GitHub runner on the WSL laptop; check the repository variables; prepare the one-line change on a branch. |
+| T−60 min | Bradley | Log in: one SSH window on server02 (main), a second on server02 (watch), one on `<host-2>`. Run "One hour before" below. |
+| T−45 | whaleees | Start the GitHub runner on the WSL laptop; check the repository variables; prepare the one-line change on a branch. |
 | T−40 | everyone | Open on the laptop: API docs, portal (logged out), Notes, GitHub Actions, the probe in PowerShell (not started). Close everything private; set the browser zoom so the projector is readable. |
-| T−30 | role 4 | Run the meter report once (part 1c), so you know it prints. |
-| T−15 | role 1 | Last check: `vdc hubctl nodes` (5 Ready), `vdc hubctl vms` (one `ctr-paas-N` on hv201/hv202), `paas status saas` (2 healthy). |
+| T−30 | whaleees | Run the meter report once (part 1c), so you know it prints. |
+| T−15 | Bradley | Last check: `vdc hubctl nodes` (5 Ready), `vdc hubctl vms` (one `ctr-paas-N` on hv201/hv202), `paas status saas` (2 healthy). |
 | T−5 | everyone | Phones silent; this script open on one screen; stopwatch ready. |
-| 0:00–10:00 | roles 3, 2, 4 | Part 1: provider, a customer serving themself (delete their container **and its host** after), the bill. |
-| 10:00–14:00 | role 3 | Part 3: two teams, isolation. End with: "now please pull the second machine." |
-| 14:00–20:00 | role 1 | Part 5: the pull, read out the timeline, then "Bring it back". |
-| 20:00–25:00 | role 5 | Part 4: load test, 2 → 3 replicas. |
-| 25:00–30:00 | role 5 | Part 2: the platform: CLI, the pipeline (live only if 5 min are left, else the screenshots). |
-| after | role 1 | "Afterwards" at the end of this script. |
+| 0:00–10:00 | whaleees | Part 1: provider, a customer serving themself (delete their container **and its host** after), the bill. |
+| 10:00–14:00 | both | Part 3: two teams, isolation. End with: "now please pull the second machine." |
+| 14:00–20:00 | Bradley | Part 5: the pull, read out the timeline, then "Bring it back". |
+| 20:00–25:00 | Bradley | Part 4: load test, 2 → 3 replicas. |
+| 25:00–30:00 | whaleees | Part 2: the platform: CLI, the pipeline (live only if 5 min are left, else the screenshots). |
+| after | Bradley | "Afterwards" at the end of this script. |
 
 ### Why this order: memory
 
@@ -91,7 +89,7 @@ and say that it is a recording.
 
 ## Part 1: the provider (0:00–10:00)
 
-### 1a. Our cloud and its catalog (role 3, 2 min)
+### 1a. Our cloud and its catalog (whaleees, 2 min)
 
 > "We run a small cloud on two lab PCs. Server02 is the fixed host: the hub, two spokes and our
 > platform's control VM. A second PC joins over WireGuard and adds two more spokes. Customers never
@@ -109,7 +107,7 @@ and say that it is a recording.
 
 Show `provider/service-catalog.md` for 20 seconds.
 
-### 1b. A customer serves themself (role 2, 5 min)
+### 1b. A customer serves themself (whaleees, 5 min)
 
 **[LAP]** Portal, logged in as the provider (`admin`): Tenants → onboard tenant `demo`, standard
 quota, admin `demo-admin`. Note the password it shows (privately).
@@ -131,7 +129,7 @@ Then, still as `demo-admin`: delete the container, **then the now empty containe
 (Container hosts → delete), then the VM. The container host is a 1 GB VM that stays otherwise, and
 part 5 needs that memory.
 
-### 1c. What it costs (role 4, 3 min)
+### 1c. What it costs (whaleees, 3 min)
 
 **[LAP]** Portal as `admin`: Billing → usage by tenant, an invoice.
 
@@ -148,7 +146,7 @@ Fallback: `evidence/d4-usage-combined.json`.
 
 ---
 
-## Part 2: the platform (25:00–30:00, role 5)
+## Part 2: the platform (25:00–30:00, whaleees)
 
 Only if 5 minutes are left, start the pipeline live; otherwise skip to the screenshots below.
 
@@ -187,7 +185,7 @@ nothing was deployed).
 
 ---
 
-## Part 3: the SaaS and its customers (10:00–14:00, role 3)
+## Part 3: the SaaS and its customers (10:00–14:00, both)
 
 **[LAP]** Two people, two browsers (one normal, one private), both on `http://<lab-pc>:47001/`:
 
@@ -201,7 +199,7 @@ nothing was deployed).
 
 ---
 
-## Part 4: elasticity (20:00–25:00, role 5)
+## Part 4: elasticity (20:00–25:00, Bradley)
 
 ```bash
 [S2] python3 paas/paas.py autoscale saas --min 2 --max 3 --rps 15
@@ -224,7 +222,7 @@ full up-and-down curve.
 
 ---
 
-## Part 5: the lecturer pulls a machine (14:00–20:00, role 1)
+## Part 5: the lecturer pulls a machine (14:00–20:00, Bradley)
 
 Before the pull, show where things run:
 

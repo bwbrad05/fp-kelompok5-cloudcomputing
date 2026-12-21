@@ -4,8 +4,8 @@ subtitle: "Final project report, Cloud Computing"
 ---
 
 <!-- State on 22/12 (before the demo). Still open, each marked TODO below: the real pull's timeline
-     (section 5, after the demo), names and roles
-     in section 10, and the ledger's final numbers (section 7, refresh after the demo). No real IP
+     (section 5, after the demo), whaleees's full name and own words in
+     section 10, and the ledger's final numbers (section 7, refresh after the demo). No real IP
      addresses: write <lab-pc>, <hub>, <host-2>. Build the PDF with
      `powershell -File report/build-pdf.ps1` (pandoc + Edge, no LaTeX). Keep it at 15 pages
      plus appendices. -->
@@ -256,47 +256,61 @@ switches, or WireGuard over the campus network as a fallback path, which the kit
 
 # 10. Individual sections
 
-One page each: role, Part 2 work, what went wrong, what you learned. The two drafts below are built
-from the commits and the team log; each person rewrites their own in their words.
+We finished as a team of two. The project's five parts were split by focus: whaleees took part 1
+(the provider: IaaS and CaaS) and part 2 (the platform), Bradley took part 4 (elasticity) and
+part 5 (the laptop pull), and we built part 3 (the SaaS) together. Each of us also fixed things in
+the other's parts when a run on the lab PC found them; the team log (Appendix A) says who did what
+and when. The drafts below are built from the commits and the team log; each of us rewrites our
+own in our words.
 
-## Bradley Widjaja: role TODO
+## whaleees (TODO full name): part 1, the provider, and part 2, the platform
 
-*Part 2 work.* The first version of the repository (provider settings, PaaS, SaaS, pipelines,
-evidence tooling). On 21/12: routers that pull their configuration from paasd instead of being
-replaced on each change, and its rollout; the guard against a loopback cloud API in `paasd.yml`;
-joining the second lab PC as host 2 over WireGuard (hv201, hv202); the pull rehearsal; the D1
-screenshots from a campus PC; the D3 runs (`site.yml` twice, the CLI session) and the fixes to
-`apps.yml` they needed; `pipefail` in the infra pipeline; the demo script.
+*Work.* Brought up the cluster on the hub host (server02) after the server01 conflict (another
+group's hub on the same switch): hub, spokes, cloud API, portal, edge. Added hv102 after finding
+that each node had only 441 MB free, while a container host needs 1,024 MB on *one* node. Applied
+the service catalog (`apply-catalog.py`, second run no changes) and ran the meter
+(`evidence/d2-*`); ran the container part of the acceptance test. For the platform: paas-core,
+paasd and the pipelines on the self-hosted runner, with one run reaching production and one stopped
+by a failing test (`evidence/d4-pipeline-*.png`); capped staging at 256 MB so production fits.
+Diagnosed the router 502 incident and its first fix (`evidence/router-502.md`).
+
+*What went wrong.* TODO in your own words. Material: the server01 conflict; the Packer and APT
+ordering problem; the first production deploy failing with 3.5 GiB free in total; the router 502
+(the kit's container service refused the router reload, `vdc-host: 3`); the empty meter report
+(the queried configuration had no samples).
+
+*What I learned.* TODO.
+
+## Bradley Widjaja: part 4, elasticity, and part 5, the laptop pull
+
+*Work.* The first version of the repository (provider settings, PaaS, SaaS, pipelines, evidence
+tooling). Elasticity: read the load test (threshold, 1 → 2 → 1 replicas, 82.8 % success) and traced
+the failures to the router being replaced on every scale change; changed routers to pull their
+configuration from paasd with a per-router token, so scaling no longer touches the router
+(`evidence/router-pull-after.txt`). The laptop pull: joined the second lab PC as host 2 over
+WireGuard (hv201, hv202), placed one replica on each host, rehearsed the pull with zero failed
+requests and full capacity back in 2 min 47 s (`evidence/d5-*`), and wrote the demo script. Also:
+the D1 screenshots from a campus PC, the D3 runs and the fixes they needed, `pipefail` in the infra
+pipeline, and the VM part of the acceptance test.
 
 *What went wrong.* After the router rollout paasd restarted in a loop: the rerun had written a
 loopback cloud API address into its environment, and from paas-core that address is paas-core
-itself. Joining host 2 stopped twice on missing packages (`wireguard-tools` on the hub host,
-`ping` for `mtu-check` on host 2). `apps.yml` failed three ways on the lab PC (campus URL does not
-hairpin, a fact hid our override, a port sent as a string).
+itself. Joining host 2 stopped twice on missing packages (`wireguard-tools` on the hub host, `ping`
+for `mtu-check` on host 2). After the rehearsal both replicas sat on host 1, because paasd does not
+rebalance when a machine returns; we rebalanced by hand.
 
-*What I learned.* Push-based configuration through someone else's API breaks when that API
-changes its rules; pulling with a token is simpler and survives. Ansible facts override play
-variables. A pipeline that pipes into `tee` needs `pipefail` or it lies. TODO: own words.
+*What I learned.* Pushing configuration through someone else's API breaks when that API changes
+its rules; a pull with a token is simpler and survives. Free memory summed over nodes is not usable
+capacity. A failure test only means something if the replicas are really on different machines, so
+check placement before pulling. TODO: own words.
 
-## whaleees (TODO full name): role TODO
+## Together: part 3, the SaaS
 
-*Part 2 work* (from the commits and the evidence). Brought up the cluster on server02 after the
-server01 conflict (another group's hub on the same switch); added hv102 after the 441 MB per node
-finding; diagnosed the router 502 incident and the first fix (`evidence/router-502.md`); capped
-staging at 256 MB so production fits; the load test and its graphs (`evidence/d4-*`); the catalog,
-container and metering evidence for D2; the pipeline runs (one reaching production, one stopped by
-a failing test).
-
-TODO: what went wrong, what you learned, in your own words.
-
-## TODO name: role TODO
-
-## TODO name: role TODO
-
-## TODO name: role TODO
-
-Material not yet used in a page: the Packer and APT ordering problem, and the empty meter report
-(the queried configuration had no samples).
+Notes is one deployment for all customers: a team signs up and gets an API key, PostgreSQL
+row-level security keeps each team's rows apart even if the app has a bug, and `/api/usage` meters
+requests per customer. It reaches production only through the pipeline (test, image, staging,
+production) and runs on the platform like any other customer's app. Shown live in the demo with two
+browsers and two teams.
 
 # Appendix A: the team log
 
