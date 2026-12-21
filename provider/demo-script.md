@@ -8,7 +8,7 @@ Two of us present; rehearse the whole thing once with a stopwatch.
 
 | Who | Leads | Also |
 |---|---|---|
-| whaleees | part 1 (provider, customer, bill), part 2 (the platform) | the runner and the meter before the start |
+| Kresna | part 1 (provider, customer, bill), part 2 (the platform) | the runner and the meter before the start |
 | Bradley | part 4 (scaling), part 5 (the pull) | the SSH windows, the checks before the start, "Afterwards" |
 | both | part 3 (two teams, isolation) | one browser each |
 
@@ -19,16 +19,16 @@ Two of us present; rehearse the whole thing once with a stopwatch.
 | When | Who | What |
 |---|---|---|
 | T−60 min | Bradley | Log in: one SSH window on server02 (main), a second on server02 (watch), one on `<host-2>`. Run "One hour before" below. |
-| T−45 | whaleees | Start the GitHub runner on the WSL laptop; check the repository variables; prepare the one-line change on a branch. |
+| T−45 | Kresna | Start the GitHub runner on the WSL laptop; check the repository variables; prepare the one-line change on a branch. |
 | T−40 | everyone | Open on the laptop: API docs, portal (logged out), Notes, GitHub Actions, the probe in PowerShell (not started). Close everything private; set the browser zoom so the projector is readable. |
-| T−30 | whaleees | Run the meter report once (part 1c), so you know it prints. |
+| T−30 | Kresna | Run the meter report once (part 1c), so you know it prints. |
 | T−15 | Bradley | Last check: `vdc hubctl nodes` (5 Ready), `vdc hubctl vms` (one `ctr-paas-N` on hv201/hv202), `paas status saas` (2 healthy). |
 | T−5 | everyone | Phones silent; this script open on one screen; stopwatch ready. |
-| 0:00–10:00 | whaleees | Part 1: provider, a customer serving themself (delete their container **and its host** after), the bill. |
+| 0:00–10:00 | Kresna | Part 1: provider, a customer serving themself (delete their container **and its host** after), the bill. |
 | 10:00–14:00 | both | Part 3: two teams, isolation. End with: "now please pull the second machine." |
 | 14:00–20:00 | Bradley | Part 5: the pull, read out the timeline, then "Bring it back". |
 | 20:00–25:00 | Bradley | Part 4: load test, 2 → 3 replicas. |
-| 25:00–30:00 | whaleees | Part 2: the platform: CLI, the pipeline (live only if 5 min are left, else the screenshots). |
+| 25:00–30:00 | Kresna | Part 2: the platform: CLI, the pipeline (live only if 5 min are left, else the screenshots). |
 | after | Bradley | "Afterwards" at the end of this script. |
 
 ### Why this order: memory
@@ -89,7 +89,7 @@ and say that it is a recording.
 
 ## Part 1: the provider (0:00–10:00)
 
-### 1a. Our cloud and its catalog (whaleees, 2 min)
+### 1a. Our cloud and its catalog (Kresna, 2 min)
 
 > "We run a small cloud on two lab PCs. Server02 is the fixed host: the hub, two spokes and our
 > platform's control VM. A second PC joins over WireGuard and adds two more spokes. Customers never
@@ -107,7 +107,7 @@ and say that it is a recording.
 
 Show `provider/service-catalog.md` for 20 seconds.
 
-### 1b. A customer serves themself (whaleees, 5 min)
+### 1b. A customer serves themself (Kresna, 5 min)
 
 **[LAP]** Portal, logged in as the provider (`admin`): Tenants → onboard tenant `demo`, standard
 quota, admin `demo-admin`. Note the password it shows (privately).
@@ -129,7 +129,7 @@ Then, still as `demo-admin`: delete the container, **then the now empty containe
 (Container hosts → delete), then the VM. The container host is a 1 GB VM that stays otherwise, and
 part 5 needs that memory.
 
-### 1c. What it costs (whaleees, 3 min)
+### 1c. What it costs (Kresna, 3 min)
 
 **[LAP]** Portal as `admin`: Billing → usage by tenant, an invoice.
 
@@ -146,7 +146,7 @@ Fallback: `evidence/d4-usage-combined.json`.
 
 ---
 
-## Part 2: the platform (25:00–30:00, whaleees)
+## Part 2: the platform (25:00–30:00, Kresna)
 
 Only if 5 minutes are left, start the pipeline live; otherwise skip to the screenshots below.
 

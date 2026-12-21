@@ -7,7 +7,7 @@ they work. No real addresses here: write `<lab-pc>`. Times are UTC (local time i
 | | |
 |---|---|
 | Date, time | 2026-12-21: container part before 16:19; VM part 17:32 to 17:39 |
-| Customer (teammate) | whaleees (container part, steps 6–7); Bradley Widjaja (steps 1–5, 8, 9) |
+| Customer (teammate) | Kresna Winata Perwiro Negoro (container part, steps 6–7); Bradley Widjaja (steps 1–5, 8, 9) |
 | Provider on duty | nobody watched live; the provider checked the cluster before and after (`hubctl vms`, `hubctl nodes`) |
 | Tenant / login | `acceptance` / `accept-admin` |
 | What they were given | portal URL `http://<lab-pc>:8080/`, the login (privately), the service catalog |
