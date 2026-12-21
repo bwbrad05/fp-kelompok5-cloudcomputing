@@ -4,7 +4,7 @@ subtitle: "Final project report, Cloud Computing"
 ---
 
 <!-- State on 22/12 (before the demo). Still open, each marked TODO below: the real pull's timeline
-     (section 5, after the demo), the D2 acceptance form (evidence/d2-acceptance.md), names and roles
+     (section 5, after the demo), names and roles
      in section 10, and the ledger's final numbers (section 7, refresh after the demo). No real IP
      addresses: write <lab-pc>, <hub>, <host-2>. Build the PDF with
      `powershell -File report/build-pdf.ps1` (pandoc + Edge, no LaTeX). Keep it at 15 pages
@@ -320,8 +320,11 @@ From `provider/team-log.md`, as it is. Times are UTC.
 | 2026-12-21 10:36 | Bradley | host 2's WireGuard interface down | D5 pull rehearsal, `evidence/d5-pull-rehearsal.txt` |
 | 2026-12-21 | Bradley | `cluster.sh ssh hv201 virsh list --all`, then `net-up` on `<host-2>` | no stale guest before host 2 returns |
 | 2026-12-21 | Bradley | rebalance by hand: one replica back on hv201 | paasd does not rebalance after a return |
+| 2026-12-21 16:19 | whaleees | acceptance test, container part, as `accept-admin`: nginx on campus port 47003 | D2, `evidence/d2-acceptance.md` |
 | 2026-12-21 17:00 | Bradley | `ansible-playbook site.yml` twice; the CLI session | D3, `evidence/d3-*` |
 | 2026-12-21 | Bradley | deleted `accept-nginx`, `ctr-acceptan-1` and its campus port | Phase 5 leftovers held 1 GB on a spoke the demo needs |
+| 2026-12-21 17:32 | Bradley | acceptance test, VM part, as `accept-admin`: key, `small` alpine VM, campus port, SSH, billing, cleanup | D2, `evidence/d2-acceptance.md` |
+| 2026-12-21 | Bradley | `service-catalog.md`: the memory each image needs | the test's `tiny` + `alpine` was refused (409) |
 
 # Appendix B: evidence index
 

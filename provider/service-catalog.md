@@ -13,7 +13,8 @@ the currency symbol you set). The source of truth is [catalog.json](catalog.json
 | medium | 2 | 1 GB | 10 GB | 0.020 |
 | large | 2 | 2 GB | 20 GB | 0.040 |
 
-Images: `alpine` (user `alpine`, root via `doas`), plus whatever `hubctl images` lists. A stopped VM
+Images: `alpine` (user `alpine`, root via `doas`; needs at least 512 MB, so `small` or larger) and
+`cirros` (user `cirros`, fits `tiny`), plus whatever `hubctl images` lists. A stopped VM
 is not charged for running hours; its disk is (0.10 per GB-month).
 
 ## Containers (CaaS)

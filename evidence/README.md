@@ -13,6 +13,7 @@ addresses: replace them with `<lab-pc>`, `<hub>`, `<laptop-N>` before committing
 | D2 | `d2-container-nginx.png` | a tenant's nginx container from the portal, opened on its campus port |
 | D2 | `d2-meter-check.txt`, `d2-meter-report.json` | `vdc_meter.py --check`, `vdc_meter.py --report --since <date>` |
 | D2 | `d2-acceptance.md` | the Phase 5 test: steps, what failed, the fix (team log line) |
+| D2 | `d2-billing-overview.png`, `d2-invoices.png` | the test customer's billing pages in the portal |
 | D3 | `d3-site-first.txt`, `d3-site-second.txt` | `ansible-playbook site.yml` twice; the second shows `changed=0` |
 | D3 | `d3-cli.txt` | a teammate: `paas deploy`, `scale`, `logs`, `env`, `delete`, `list` |
 | D4 | `loadtest-*.csv`, `loadtest-*.png`, `loadtest-*.events.txt` | `sh evidence/loadtest.sh 300 40` from a campus PC |
