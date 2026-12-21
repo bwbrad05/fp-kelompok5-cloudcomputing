@@ -7,6 +7,19 @@
   gather_facts: false
   vars_files: [vars.yml]
   tasks:
+    # paasd runs on paas-core: an API address that only works on the lab PC (127.0.0.1, localhost)
+    # would make it fail its login and restart forever. Use the lab PC's campus address.
+    - name: The cloud API address works from paas-core
+      ansible.builtin.assert:
+        that:
+          - vdc_api | length > 0
+          - not (vdc_api is search('//(127\.|localhost|\[::1\])'))
+          - not (vdc_containers is search('//(127\.|localhost|\[::1\])'))
+        fail_msg: >-
+          VDC_API={{ vdc_api }} only works on the lab PC itself; paasd on paas-core needs an address it
+          can reach: export VDC_API=http://<lab-pc campus address>:36100 and run again.
+        quiet: true
+
     - name: Folders
       ansible.builtin.file: {path: "{{ item }}", state: directory, mode: "0750"}
       loop: ["{{ paasd_dir }}", /etc/paasd, /var/lib/paasd]
