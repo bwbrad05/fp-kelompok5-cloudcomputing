@@ -1,0 +1,31 @@
+# D5 pull rehearsal, 2026-12-21: customer-side probe (excerpt)
+# From a campus laptop (PowerShell), one request per second to the SaaS through its campus port:
+#   while ($true) { $c = curl.exe -s -m 2 -o NUL -w "%{http_code}" http://<lab-pc>:47001/healthz; "$(Get-Date -Format HH:mm:ss) $c"; Start-Sleep 1 }
+# Times are local (UTC+7). Host 2 was cut off at 17:36:49 local = 10:36:49 UTC.
+# The router dropped the lost replica at 17:37:04, paasd evacuated at 17:37:24 and had
+# 2 healthy replicas again at 17:39:36 (evidence/d5-pull-rehearsal.txt).
+# Every line the probe printed during the rehearsal was 200; excerpt right after the pull:
+17:37:26 200
+17:37:27 200
+17:37:28 200
+17:37:29 200
+17:37:30 200
+17:37:32 200
+17:37:33 200
+17:37:34 200
+17:37:35 200
+17:37:36 200
+17:37:38 200
+17:37:39 200
+17:37:40 200
+17:37:41 200
+17:37:43 200
+17:37:44 200
+17:37:46 200
+17:37:47 200
+17:37:48 200
+17:37:49 200
+17:37:51 200
+17:37:52 200
+17:37:53 200
+17:37:54 200

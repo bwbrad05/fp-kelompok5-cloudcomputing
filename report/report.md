@@ -96,16 +96,26 @@ laptops joined.
 
 # 5. The laptop pull
 
-TODO after the rehearsal and the demo: which laptop was pulled, what ran on it (`paas hosts`,
-`hubctl vms`), and the timeline from `paas events saas`:
+**Rehearsal, 21/12.** Host 2 (a second lab machine joined through WireGuard, spokes hv201 and
+hv202) carried container host `ctr-paas-1` with replica `saas-r10`. Host 1 carried paas-core, the
+router `saas-rt` and replica `saas-r4` (on `ctr-paas-2`). We cut host 2 off abruptly (its WireGuard
+interface down, the same as pulling its cable) while a campus PC requested `/healthz` every second.
+Timeline from `paas events saas` (`evidence/d5-pull-rehearsal.txt`) and the probe
+(`evidence/d5-probe.txt`):
 
-| Time | What we saw |
-|---|---|
-| t0 | laptop unplugged |
-| | hub: spokes NotReady |
-| | paasd: "container host … does not answer: evacuating it" |
-| | replacement replica / router created; campus port re-pointed |
-| | first successful customer request |
+| Time (UTC) | After | What we saw |
+|---|---|---|
+| 10:36:49 | 0 s | host 2 cut off |
+| 10:37:04 | 15 s | the router stops sending to the lost replica ("router now sends to 1 replica(s)"); no customer error |
+| ~10:37:20 | ~30 s | hub: hv201 and hv202 NotReady |
+| 10:37:24 | 35 s | paasd: "container host ctr-paas-1 does not answer (laptop gone?): evacuating it" |
+| 10:37:46 | 57 s | lost host out of placement; replacement `saas-r11` created on host 1 (hv101) |
+| 10:39:36 | 2 min 47 s | "router now sends to 2 replica(s)": full capacity again |
+
+Every probe request returned 200: the customer saw no downtime, and capacity was back in under
+3 minutes (target: 5). The router never moved, so the campus URL never changed.
+
+TODO after the demo: the same table for the real pull.
 
 How it is meant to work: three failed probes in a row plus the container service unable to reach
 the host over SSH mark a container host as lost. paasd deletes its containers and the host, holds
@@ -114,7 +124,19 @@ recreates the replicas and, if needed, the router with the same campus port. Wit
 two laptops the survivor keeps answering during all of this; with one replica the SaaS is down
 until a replacement starts, which is why we raise `SAAS_MIN_REPLICAS` to 2 for the demo.
 
-What we would change: TODO.
+What we would change:
+
+- **Stale guests after a return.** When the hub deletes a guest on an unreachable spoke it only
+  drops it from its registry (`hubctl vm del`: "unreachable, removing from registry"), and the new
+  `ctr-paas-1` got the old one's address. Before reconnecting host 2 we therefore checked hv201
+  with `virsh list --all` (no guests left) so that no old copy could answer for that address. A
+  real provider fences a returning node: it compares the node's guests with the registry and
+  destroys the ones that were moved, before the node may carry traffic again.
+- **No rebalancing.** After the recovery both replicas ran on host 1. paasd does not move a
+  replica back when host 2 returns, so a second pull of host 1's spokes would have taken the whole
+  app. A rebalance step (one replica per PC when a PC is back) would close this.
+- **The router is still one container.** It sat on host 1 in the rehearsal; had it been on the
+  pulled host, customers would have seen errors until paasd recreated it (same campus port).
 
 # 6. Contribution ledger
 

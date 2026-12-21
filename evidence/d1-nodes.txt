@@ -1,0 +1,8 @@
+NAME     IP             MAC               STATUS    GUESTS RAM FREE/TOTAL
+hub      10.20.0.2      52:54:00:20:00:02 Ready     1      441/1977 MB
+hv101    10.20.1.101    52:54:00:21:01:01 Ready     0      1465/1977 MB
+hv102    10.20.1.102    52:54:00:21:01:02 Ready     1      441/1977 MB
+hv201    10.20.2.101    52:54:00:21:02:01 Ready     0      1465/1977 MB
+hv202    10.20.2.102    52:54:00:21:02:02 Ready     0      1465/1977 MB
+PC   UNDERLAY     TUNNEL       ENDPOINT                 HANDSHAKE  RX / TX
+2    10.20.2.1    10.19.0.2    <host-2>:38879        109s ago   91K / 90K

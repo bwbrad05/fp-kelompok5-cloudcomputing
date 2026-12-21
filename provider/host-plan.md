@@ -5,8 +5,8 @@ follow from the host ID (the kit's rule) and are private to the lab switch.
 
 | Laptop | Owner | Role | Host ID | Uplink NIC | Spokes | Underlay | RAM / free disk |
 |---|---|---|---|---|---|---|---|
-| `<hub>` | _(role 1)_ | hub host, never pulled; paas-core runs here | 1 | _(fill in)_ | hv101, hv102 | 10.20.1.1, hub 10.20.0.2 | |
-| `<laptop-2>` | | spoke host | 2 | | hv201, hv202 | 10.20.2.1 | |
+| `<hub>` (lab server02) | _(role 1)_ | hub host, never pulled; paas-core runs here | 1 | none (single PC + WireGuard for remote PCs) | hv101, hv102 | 10.20.1.1, hub 10.20.0.2 | |
+| `<host-2>` (lab server03) | | spoke host, joined through WireGuard (`host init 2 --wg <hub>`), 2026-12-21 | 2 | WireGuard | hv201 (hv202 if added) | 10.20.2.1 | 7.7 GiB / 84 GB |
 | `<laptop-3>` | | spoke host | 3 | | hv301, hv302 | 10.20.3.1 | |
 | `<laptop-4>` | | spoke host | 4 | | hv401, hv402 | 10.20.4.1 | |
 | `<laptop-5>` | | spoke host | 5 | | hv501, hv502 | 10.20.5.1 | |
