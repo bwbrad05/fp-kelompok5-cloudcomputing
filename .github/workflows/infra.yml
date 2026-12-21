@@ -44,6 +44,10 @@ env:
   PAASD_CAMPUS_PORT: ${{ vars.PAASD_CAMPUS_PORT }}
   ANSIBLE_FORCE_COLOR: "1"
 
+defaults:
+  run:
+    shell: bash          # bash -eo pipefail: a failing ansible-playbook fails the step even behind `| tee`
+
 jobs:
   plan:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
