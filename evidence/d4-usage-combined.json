@@ -115,7 +115,7 @@
       "label": "SaaS requests per customer",
       "unit": "request",
       "tenant": "paas",
-      "vm": "saas:si-paling-ambizzzzzzzz",
+      "vm": "saas:customer-A",
       "quantity": 0.0,
       "cost": 0.0
     },
@@ -124,7 +124,7 @@
       "label": "SaaS requests per customer",
       "unit": "request",
       "tenant": "paas",
-      "vm": "saas:whalee",
+      "vm": "saas:customer-B",
       "quantity": 0.0,
       "cost": 0.0
     }

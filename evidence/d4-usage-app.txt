@@ -1,0 +1,3 @@
+APP                    REQUESTS  REPLICA-HOURS  NOW
+saas                       2991         0.7972    1
+saas-staging                 10         1.9528    0

@@ -1,0 +1,84 @@
+{
+  "since": "2026-11-20T17:43:51Z",
+  "until": "2026-12-20T17:43:51Z",
+  "lines": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-r4",
+      "quantity": 0.0313,
+      "cost": 0.0001
+    },
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-rt",
+      "quantity": 0.0052,
+      "cost": 0.0
+    },
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-staging-rt",
+      "quantity": 0.0052,
+      "cost": 0.0
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-r4",
+      "quantity": 0.0417,
+      "cost": 0.0004
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-rt",
+      "quantity": 0.0417,
+      "cost": 0.0004
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-staging-rt",
+      "quantity": 0.0417,
+      "cost": 0.0004
+    }
+  ],
+  "metrics": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "quantity": 0.0418,
+      "cost": 0.0002
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "quantity": 0.125,
+      "cost": 0.0012
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-20",
+      "cost": 0.0014
+    }
+  ],
+  "total_cost": 0.0014,
+  "rate_per_hour": 0.017004
+}

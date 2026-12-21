@@ -1,0 +1,10 @@
+{
+  "since": "2026-11-20T17:41:00.648240Z",
+  "until": "2026-12-20T17:41:00.648240Z",
+  "lines": [
+    {"tenant": "paas", "vm": "ctr-paas-1", "flavor": "medium", "vm_hours": 5.92, "vcpu_hours": 11.83, "ram_gb_hours": 5.92, "cost": 0.1184},
+    {"tenant": "paas", "vm": "ctr-paas-2", "flavor": "medium", "vm_hours": 2.33, "vcpu_hours": 4.67, "ram_gb_hours": 2.33, "cost": 0.0467},
+    {"tenant": "paas", "vm": "paas-core", "flavor": "medium", "vm_hours": 6.33, "vcpu_hours": 12.67, "ram_gb_hours": 6.33, "cost": 0.1267}
+  ],
+  "total_cost": 0.2918
+}

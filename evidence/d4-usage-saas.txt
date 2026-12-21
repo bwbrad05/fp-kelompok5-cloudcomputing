@@ -1,0 +1,6 @@
+Production Notes | PostgreSQL usage totals, anonymized in query order
+Customer,Requests,Active days,Estimated credits
+A,3,1,0.00006
+B,7,1,0.00014
+Total: 10 requests at 0.00002 credits per request = 0.00020 estimated credits.
+Source: customers LEFT JOIN usage. These are cumulative counters, not a meter invoice.
