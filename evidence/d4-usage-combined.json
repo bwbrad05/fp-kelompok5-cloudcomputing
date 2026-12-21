@@ -1,0 +1,184 @@
+{
+  "since": "2026-11-20T17:52:56Z",
+  "until": "2026-12-20T17:52:56Z",
+  "lines": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-r4",
+      "quantity": 0.094,
+      "cost": 0.0004
+    },
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-rt",
+      "quantity": 0.0156,
+      "cost": 0.0001
+    },
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-staging-rt",
+      "quantity": 0.0156,
+      "cost": 0.0001
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-r4",
+      "quantity": 0.125,
+      "cost": 0.0012
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-rt",
+      "quantity": 0.125,
+      "cost": 0.0012
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "tenant": "paas",
+      "vm": "ctr:saas-staging-rt",
+      "quantity": 0.125,
+      "cost": 0.0012
+    },
+    {
+      "metric": "disk",
+      "label": "Disk, allocated",
+      "unit": "GB-month",
+      "tenant": "paas",
+      "vm": "ctr-paas-2",
+      "quantity": 0.0011,
+      "cost": 0.0001
+    },
+    {
+      "metric": "disk",
+      "label": "Disk, allocated",
+      "unit": "GB-month",
+      "tenant": "paas",
+      "vm": "paas-core",
+      "quantity": 0.0011,
+      "cost": 0.0001
+    },
+    {
+      "metric": "paas-app-hours",
+      "label": "PaaS app replica-hours",
+      "unit": "replica-hour",
+      "tenant": "paas",
+      "vm": "app:saas",
+      "quantity": 0.0833,
+      "cost": 0.0004
+    },
+    {
+      "metric": "paas-app-hours",
+      "label": "PaaS app replica-hours",
+      "unit": "replica-hour",
+      "tenant": "paas",
+      "vm": "app:saas-staging",
+      "quantity": 0.0,
+      "cost": 0.0
+    },
+    {
+      "metric": "paas-requests",
+      "label": "PaaS app requests",
+      "unit": "request",
+      "tenant": "paas",
+      "vm": "app:saas",
+      "quantity": 1.0,
+      "cost": 0.0
+    },
+    {
+      "metric": "paas-requests",
+      "label": "PaaS app requests",
+      "unit": "request",
+      "tenant": "paas",
+      "vm": "app:saas-staging",
+      "quantity": 0.0,
+      "cost": 0.0
+    },
+    {
+      "metric": "saas-requests",
+      "label": "SaaS requests per customer",
+      "unit": "request",
+      "tenant": "paas",
+      "vm": "saas:si-paling-ambizzzzzzzz",
+      "quantity": 0.0,
+      "cost": 0.0
+    },
+    {
+      "metric": "saas-requests",
+      "label": "SaaS requests per customer",
+      "unit": "request",
+      "tenant": "paas",
+      "vm": "saas:whalee",
+      "quantity": 0.0,
+      "cost": 0.0
+    }
+  ],
+  "metrics": [
+    {
+      "metric": "container-mem",
+      "label": "Container memory",
+      "unit": "GB-hour",
+      "quantity": 0.1252,
+      "cost": 0.0005
+    },
+    {
+      "metric": "container-vcpu",
+      "label": "Container vCPU",
+      "unit": "vCPU-hour",
+      "quantity": 0.375,
+      "cost": 0.0038
+    },
+    {
+      "metric": "disk",
+      "label": "Disk, allocated",
+      "unit": "GB-month",
+      "quantity": 0.0023,
+      "cost": 0.0002
+    },
+    {
+      "metric": "paas-app-hours",
+      "label": "PaaS app replica-hours",
+      "unit": "replica-hour",
+      "quantity": 0.0833,
+      "cost": 0.0004
+    },
+    {
+      "metric": "paas-requests",
+      "label": "PaaS app requests",
+      "unit": "request",
+      "quantity": 1.0,
+      "cost": 0.0
+    },
+    {
+      "metric": "saas-requests",
+      "label": "SaaS requests per customer",
+      "unit": "request",
+      "quantity": 0.0,
+      "cost": 0.0
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-20",
+      "cost": 0.0049
+    }
+  ],
+  "total_cost": 0.0049,
+  "rate_per_hour": 0.024744
+}

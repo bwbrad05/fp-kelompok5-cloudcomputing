@@ -1,0 +1,17 @@
+2026-12-20T17:36:06Z [saas] exec unavailable: replacing router with healthy upstreams
+2026-12-20T17:36:12Z [saas] creating the router
+2026-12-20T17:38:33Z [-] scale-down: container host ctr-paas-1 (ready) empty for 129 s: deleting it
+2026-12-21T06:15:20Z [saas] router of the old kind: replacing it by one that pulls its config
+2026-12-21T06:15:30Z [saas] creating the router
+2026-12-21T06:16:37Z [saas] autoscale by team: 2-2 replicas, 15.0 req/s per replica
+2026-12-21T06:16:40Z [saas] creating replica saas-r9 (ghcr.io/bwbrad05/saas:43de6c9f1100, version 2)
+2026-12-21T06:19:50Z [saas] router now sends to 2 replica(s): 10.100.20.11:20000, 10.100.20.12:20002
+app       saas  (version 2, rollout done)
+image     ghcr.io/bwbrad05/saas:43de6c9f1100  port 8080  health /healthz  db saas
+url       http://<lab-pc>:47001/
+replicas  2 healthy of 2 wanted; 385 MB, 0.5 vCPU each
+autoscale 2-2 replicas at 15.0 req/s each; now 0.0 req/s
+router    saas-rt on ctr-paas-2 (ok)
+  saas-r4                  v2   running   healthy  ctr-paas-2
+  saas-r9                  v2   running   healthy  ctr-paas-1
+env       APP_VERSION, SECRET_KEY, USAGE_TOKEN
