@@ -1,0 +1,144 @@
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that
+the implicit localhost does not match 'all'
+
+PLAY [The PaaS control-plane VM] ***********************************************
+
+TASK [Log in] ******************************************************************
+included: /home/adminserver/fp-kelompok5-cloudcomputing/paas/infra/login.yml for localhost
+
+TASK [Log in to the cloud API] *************************************************
+ok: [localhost]
+
+TASK [Remember the token] ******************************************************
+ok: [localhost]
+
+TASK [Fingerprint of my key] ***************************************************
+ok: [localhost]
+
+TASK [Keys of the tenant] ******************************************************
+ok: [localhost]
+
+TASK [My key is in the tenant] *************************************************
+skipping: [localhost]
+
+TASK [VMs of the tenant] *******************************************************
+ok: [localhost]
+
+TASK [paas-core exists (placement hint prefer_host -> the hub's PC)] ***********
+skipping: [localhost]
+
+TASK [Wait for the create job] *************************************************
+skipping: [localhost]
+
+TASK [paas-core runs (start it if it is stopped)] ******************************
+skipping: [localhost]
+
+TASK [Campus ports of the tenant] **********************************************
+ok: [localhost]
+
+TASK [The PaaS API has a campus port] ******************************************
+skipping: [localhost]
+
+TASK [Campus ports now] ********************************************************
+ok: [localhost]
+
+TASK [Where the PaaS API is] ***************************************************
+ok: [localhost]
+
+TASK [Access details (SSH port per VM, tenant subnet)] *************************
+ok: [localhost]
+
+TASK [paas-core joins the inventory] *******************************************
+ok: [localhost] => (item=paas-core)
+
+TASK [Where to look] ***********************************************************
+ok: [localhost] => {
+    "msg": "PaaS API: http://<lab-pc>:47000  (export PAAS_URL=http://<lab-pc>:47000)"
+}
+
+PLAY [PostgreSQL on paas-core] *************************************************
+
+TASK [SSH answers (a new VM needs a minute)] ***********************************
+ok: [paas-core]
+
+TASK [PostgreSQL is installed (psycopg2 for Ansible's postgresql modules)] *****
+ok: [paas-core]
+
+TASK [The cluster is initialised] **********************************************
+ok: [paas-core]
+
+TASK [PostgreSQL runs, now and after a reboot] *********************************
+ok: [paas-core]
+
+TASK [It listens on every address of the VM (postgresql.auto.conf)] ************
+ok: [paas-core]
+
+TASK [Where pg_hba.conf is] ****************************************************
+[WARNING]: Database name has not been passed, used default database to connect
+to.
+ok: [paas-core]
+
+TASK [Apps on the tenant subnet log in with a password, each to its own database only] ***
+ok: [paas-core] => (item=saas)
+ok: [paas-core] => (item=saas_staging)
+
+TASK [Restart for listen_addresses, reload for pg_hba] *************************
+skipping: [paas-core]
+
+TASK [The owner of each database exists] ***************************************
+ok: [paas-core] => (item=None)
+ok: [paas-core] => (item=None)
+ok: [paas-core]
+
+TASK [Each database exists, owned by its user] *********************************
+ok: [paas-core] => (item=saas)
+ok: [paas-core] => (item=saas_staging)
+
+TASK [Nobody else may connect to a database] ***********************************
+ok: [paas-core] => (item=saas)
+ok: [paas-core] => (item=saas_staging)
+
+PLAY [paasd on paas-core] ******************************************************
+
+TASK [The cloud API address works from paas-core] ******************************
+ok: [paas-core]
+
+TASK [Folders] *****************************************************************
+ok: [paas-core] => (item=/opt/paasd)
+ok: [paas-core] => (item=/etc/paasd)
+ok: [paas-core] => (item=/var/lib/paasd)
+
+TASK [The program] *************************************************************
+ok: [paas-core]
+
+TASK [Its settings (the tenant account it runs as)] ****************************
+ok: [paas-core]
+
+TASK [Who may use it (read on every request, no restart)] **********************
+ok: [paas-core]
+
+TASK [The databases apps can ask for (read on every request)] ******************
+ok: [paas-core]
+
+TASK [The service definition] **************************************************
+ok: [paas-core]
+
+TASK [paasd runs, now and after a reboot] **************************************
+ok: [paas-core]
+
+PLAY [The sample app] **********************************************************
+
+TASK [paasd answers (it starts a few seconds after the service)] ***************
+ok: [localhost]
+
+TASK [Apps on the PaaS] ********************************************************
+ok: [localhost]
+
+TASK [hello runs nginxdemos/hello:plain-text] **********************************
+skipping: [localhost]
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=14   changed=0    unreachable=0    failed=0    skipped=6    rescued=0    ignored=0   
+paas-core                  : ok=18   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+

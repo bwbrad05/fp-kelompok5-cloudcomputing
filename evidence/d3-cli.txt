@@ -1,0 +1,154 @@
+# D3: the paas CLI on the sample app that site.yml deployed (2026-12-21T17:00:22Z)
+
+$ paas list
+APP                  VER REPLICAS ROLLOUT       REQ/S  URL / IMAGE
+hello                  1      1/1 done            0.0  http://<lab-pc>:47004/  nginxdemos/hello:plain-text
+saas                   2      2/2 done            0.0  http://<lab-pc>:47001/  ghcr.io/bwbrad05/saas:43de6c9f1100
+saas-staging           2      0/0 done            0.0  http://<lab-pc>:47002/  ghcr.io/bwbrad05/saas:43de6c9f1100
+
+$ paas status hello
+app       hello  (version 1, rollout done)
+image     nginxdemos/hello:plain-text  port 80  health /
+url       http://<lab-pc>:47004/
+replicas  1 healthy of 1 wanted; 385 MB, 0.5 vCPU each
+autoscale off; now 0.0 req/s
+router    hello-rt on ctr-paas-2 (ok)
+  hello-r1                 v1   running   healthy  ctr-paas-3
+
+$ paas env hello GREETING=from-the-cli
+hello: version 2, rolling restart
+17:00:22 rollout done: 1/1 healthy, hello-r1 v1 ok
+17:00:33 rollout in progress: 1/1 healthy, hello-r1 v1 ok
+17:00:59 rollout failed: 1/1 healthy, hello-r1 v1 ok
+    2026-12-21T17:00:22Z deploy by team: version 2 (nginxdemos/hello:plain-text): rolling update
+    2026-12-21T17:00:27Z creating replica hello-r2 (nginxdemos/hello:plain-text, version 2)
+    2026-12-21T17:00:37Z replacing hello-r2 (version 2): job vm-create-d196848d27b7: error: placement policy paas-spread: no node fits ctr-paas-4 (1024 MB, 2 vCPU)
+    2026-12-21T17:00:38Z creating replica hello-r3 (nginxdemos/hello:plain-text, version 2)
+    2026-12-21T17:00:47Z replacing hello-r3 (version 2): job vm-create-199a6eb72350: error: placement policy paas-spread: no node fits ctr-paas-5 (1024 MB, 2 vCPU)
+    2026-12-21T17:00:48Z creating replica hello-r4 (nginxdemos/hello:plain-text, version 2)
+    2026-12-21T17:00:57Z replacing hello-r4 (version 2): job vm-create-5178e423cc5a: error: placement policy paas-spread: no node fits ctr-paas-6 (1024 MB, 2 vCPU)
+    2026-12-21T17:00:57Z version 2 failed 3 times: rollout stopped, the previous version keeps running
+paas: version 2 failed: the previous version keeps running
+
+$ paas env hello
+GREETING=from-the-cli
+
+$ paas logs hello --tail 5
+hello-r1 | 2026-12-21T17:00:17.340819244Z 10.100.20.10 - - [21/Dec/2026:17:00:17 +0000] "GET / HTTP/1.1" 200 141 "-" "paasd-probe" "-"
+hello-r1 | 2026-12-21T17:00:27.369886361Z 10.100.20.10 - - [21/Dec/2026:17:00:27 +0000] "GET / HTTP/1.1" 200 141 "-" "paasd-probe" "-"
+hello-r1 | 2026-12-21T17:00:37.377557980Z 10.100.20.10 - - [21/Dec/2026:17:00:37 +0000] "GET / HTTP/1.1" 200 141 "-" "paasd-probe" "-"
+hello-r1 | 2026-12-21T17:00:47.380099390Z 10.100.20.10 - - [21/Dec/2026:17:00:47 +0000] "GET / HTTP/1.1" 200 141 "-" "paasd-probe" "-"
+hello-r1 | 2026-12-21T17:00:57.386667984Z 10.100.20.10 - - [21/Dec/2026:17:00:57 +0000] "GET / HTTP/1.1" 200 141 "-" "paasd-probe" "-"
+
+$ paas events hello
+2026-12-20T14:27:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:27:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:27:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:27:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:27:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:27:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:28:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:29:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:30:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:31:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:32:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:33:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:34:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:35:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:36:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:30Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:40Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:37:50Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:38:00Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:38:10Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:38:20Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:38:32Z [hello] router reload failed: vdc-host: 3
+2026-12-20T14:38:32Z [hello] exec unavailable: replacing router with healthy upstreams
+2026-12-20T14:38:42Z [hello] creating the router
+2026-12-20T16:47:45Z [-] scale-down: container host ctr-paas-3 (error) empty for 0 s: deleting it
+2026-12-20T16:47:45Z [-] scale-down: container host ctr-paas-4 (error) empty for 0 s: deleting it
+2026-12-20T16:47:46Z [-] scale-down: container host ctr-paas-5 (error) empty for 0 s: deleting it
+2026-12-20T16:56:44Z [hello] deleted by team
+2026-12-20T17:29:13Z [-] scale-down: container host ctr-paas-1 (ready) empty for 128 s: deleting it
+2026-12-20T17:38:33Z [-] scale-down: container host ctr-paas-1 (ready) empty for 129 s: deleting it
+2026-12-21T06:25:11Z [-] scale-down: container host ctr-paas-1 (ready) empty for 129 s: deleting it
+2026-12-21T10:37:24Z [-] container host ctr-paas-1 does not answer (laptop gone?): evacuating it
+2026-12-21T10:37:24Z [-] removing saas-r10 from lost host ctr-paas-1
+2026-12-21T10:37:36Z [-] deleting empty lost host ctr-paas-1
+2026-12-21T10:37:46Z [-] container host ctr-paas-1 is gone from placement
+2026-12-21T15:28:27Z [-] scale-down: container host ctr-paas-1 (ready) empty for 120 s: deleting it
+2026-12-21T16:54:56Z [hello] created by team: nginxdemos/hello:plain-text, 1 replica(s)
+2026-12-21T16:54:57Z [hello] creating replica hello-r1 (nginxdemos/hello:plain-text, version 1)
+2026-12-21T16:58:39Z [hello] created by team: nginxdemos/hello:plain-text, 1 replica(s)
+2026-12-21T16:58:47Z [hello] creating replica hello-r1 (nginxdemos/hello:plain-text, version 1)
+2026-12-21T16:58:57Z [hello] creating the router
+2026-12-21T16:59:10Z [hello] campus port <lab-pc>:47004 -> ctr-paas-2:20003 (router)
+2026-12-21T17:00:22Z [hello] deploy by team: version 2 (nginxdemos/hello:plain-text): rolling update
+2026-12-21T17:00:27Z [hello] creating replica hello-r2 (nginxdemos/hello:plain-text, version 2)
+2026-12-21T17:00:37Z [hello] replacing hello-r2 (version 2): job vm-create-d196848d27b7: error: placement policy paas-spread: no node fits ctr-paas-4 (1024 MB, 2 vCPU)
+2026-12-21T17:00:38Z [hello] creating replica hello-r3 (nginxdemos/hello:plain-text, version 2)
+2026-12-21T17:00:47Z [hello] replacing hello-r3 (version 2): job vm-create-199a6eb72350: error: placement policy paas-spread: no node fits ctr-paas-5 (1024 MB, 2 vCPU)
+2026-12-21T17:00:48Z [hello] creating replica hello-r4 (nginxdemos/hello:plain-text, version 2)
+2026-12-21T17:00:57Z [hello] replacing hello-r4 (version 2): job vm-create-5178e423cc5a: error: placement policy paas-spread: no node fits ctr-paas-6 (1024 MB, 2 vCPU)
+2026-12-21T17:00:57Z [hello] version 2 failed 3 times: rollout stopped, the previous version keeps running
+2026-12-21T17:01:00Z [-] scale-down: container host ctr-paas-4 (error) empty for 0 s: deleting it
+2026-12-21T17:01:00Z [-] scale-down: container host ctr-paas-5 (error) empty for 0 s: deleting it
+
+$ paas url hello
+http://<lab-pc>:47004/
+
+$ paas delete hello --yes
+hello: deleting
+
+$ paas list
+APP                  VER REPLICAS ROLLOUT       REQ/S  URL / IMAGE
+saas                   2      2/2 done            0.0  http://<lab-pc>:47001/  ghcr.io/bwbrad05/saas:43de6c9f1100
+saas-staging           2      0/0 done            0.0  http://<lab-pc>:47002/  ghcr.io/bwbrad05/saas:43de6c9f1100

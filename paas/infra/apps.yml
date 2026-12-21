@@ -7,34 +7,41 @@
   gather_facts: false
   vars_files: [vars.yml]
   vars:
-    paas_url: "{{ hostvars[groups['core'][0]].paas_url if groups['core'] | default([]) else '' }}"
+    # the campus URL, except on the lab PC itself (VDC_SSH_DIRECT): its own campus ports don't loop
+    # back to it, so it talks to paas-core over the tenant subnet, as Ansible's SSH does
+    core_vars: "{{ hostvars[groups['core'][0]] if groups['core'] | default([]) else {} }}"
+    api_url: >-
+      {{ '' if not core_vars else
+         ('http://' ~ core_vars.ansible_host ~ ':' ~ paasd_port)
+         if lookup('env', 'VDC_SSH_DIRECT') in ['1', 'yes', 'true'] else core_vars.paas_url }}
     paas_headers: {Authorization: "Bearer {{ deploy_token }}"}
   tasks:
     - name: paasd answers (it starts a few seconds after the service)
-      ansible.builtin.uri: {url: "{{ paas_url }}/healthz"}
+      ansible.builtin.uri: {url: "{{ api_url }}/healthz"}
       register: health
       until: health.status == 200
       retries: 30
       delay: 5
       check_mode: false
-      when: paas_url and sample_app.image
+      when: api_url and sample_app.image
 
     - name: Apps on the PaaS
-      ansible.builtin.uri: {url: "{{ paas_url }}/v1/apps", headers: "{{ paas_headers }}"}
+      ansible.builtin.uri: {url: "{{ api_url }}/v1/apps", headers: "{{ paas_headers }}"}
       register: have_apps
       check_mode: false
-      when: paas_url and sample_app.image
+      when: api_url and sample_app.image
       no_log: true
 
     - name: "{{ sample_app.name }} runs {{ sample_app.image }}"
       ansible.builtin.uri:
-        url: "{{ paas_url }}/v1/apps/{{ sample_app.name }}"
+        url: "{{ api_url }}/v1/apps/{{ sample_app.name }}"
         method: PUT
         headers: "{{ paas_headers }}"
         body_format: json
-        body: {image: "{{ sample_app.image }}", port: "{{ sample_app.port }}", replicas: "{{ sample_app.replicas }}"}
+        # one expression, so port and replicas reach paasd as numbers (it refuses "80")
+        body: "{{ {'image': sample_app.image, 'port': sample_app.port | int, 'replicas': sample_app.replicas | int} }}"
       when:
-        - paas_url and sample_app.image
+        - api_url and sample_app.image
         - have_apps.json | selectattr('name', 'equalto', sample_app.name) | selectattr('image', 'equalto', sample_app.image) | length == 0
       changed_when: true
       no_log: true
