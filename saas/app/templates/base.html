@@ -32,7 +32,7 @@
 </head>
 <body>
 <header><div class="in">
-  <b>Notes</b>{% if me %}<span class="meta">{{ me.name }}</span>{% endif %}
+  <b>Noteskuuu</b>{% if me %}<span class="meta">{{ me.name }}</span>{% endif %}
   <span class="who">{% if me %}{{ me.email }}
     <form method="post" action="{{ url_for('logout') }}"><button class="ghost">Log out</button></form>
   {% else %}<a href="{{ url_for('login') }}">Log in</a> <a class="btn" href="{{ url_for('signup') }}">Sign up</a>{% endif %}</span>
